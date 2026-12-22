@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mantenimiento Predictivo — Dashboard de Refinería</title>
+
+  <!-- Librerías CDN: Chart.js, Datalabels, SheetJS (importación XLSX) y ExcelJS (exportación estilizada XLSX) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <style>
+    :root {
+      --navy: #0f2537;
+      --navy-2: #1b3a54;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+
+      /* Código de colores estándar solicitado */
+      --c-normal-bg: #bbf7d0;
+      --c-normal-txt: #14532d;
+      --c-normal-bar: #86efac;
+
+      --c-tolerable-bg: #16a34a;
+      --c-tolerable-txt: #ffffff;
+      --c-tolerable-bar: #16a34a;
+
+      --c-alerta-bg: #facc15;
+      --c-alerta-txt: #422006;
+      --c-alerta-bar: #eab308;
+
+      --c-alarma-bg: #dc2626;
+      --c-alarma-txt: #ffffff;
+      --c-alarma-bar: #dc2626;
+
+      --c-nomon-bg: #94a3b8;
+      --c-nomon-txt: #ffffff;
+      --c-nomon-bar: #64748b;
+
+      --c-mon-bar: #0284c7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* HEADER */
+    .topbar {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(15, 37, 55, 0.2);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: rgba(255,255,255,0.14);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { font-size: 0.78rem; color: #cbd5e1; }
+
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* BOTONES */
+    .btn {
+      border: none; border-radius: 8px; padding: 8px 14px;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-success { background: #15803d; color: #fff; }
+    .btn-success:hover { background: #166534; }
+    .btn-outline { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.28); }
+    .btn-outline:hover { background: rgba(255,255,255,0.22); }
+    .btn-light { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-light:hover { background: #f8fafc; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-sm { padding: 5px 10px; font-size: 0.76rem; }
+
+    /* TABS PRINCIPALES */
+    .nav-tabs {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .nav-tab {
+      padding: 12px 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      border: none;
+      background: transparent;
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .nav-tab:hover { color: var(--navy); }
+    .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* CONTENEDOR */
+    .container { max-width: 1520px; margin: 0 auto; padding: 18px 20px 40px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* CARDS */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px;
+      margin-bottom: 14px; padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .card-title { font-size: 0.98rem; font-weight: 700; color: var(--navy); }
+    .card-subtitle { font-size: 0.78rem; color: var(--muted); }
+
+    /* KPIs EJECUTIVOS (BARRAS SEGMENTADAS) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .kpi-numbers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-stat {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .kpi-stat .val { font-size: 1.35rem; font-weight: 800; color: var(--navy); }
+    .kpi-stat .lbl { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+
+    .seg-bar-wrap { margin: 10px 0 6px; }
+    .seg-bar-title {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.82rem; font-weight: 700; margin-bottom: 6px; color: var(--navy);
+    }
+    .seg-bar {
+      width: 100%; height: 34px; border-radius: 8px; overflow: hidden;
+      display: flex; background: #e2e8f0; border: 1px solid #cbd5e1;
+    }
+    .seg {
+      height: 100%; display: flex; align-items: center; justify-content: center;
+      font-size: 0.76rem; font-weight: 700; white-space: nowrap;
+      overflow: hidden; transition: width 0.35s ease; padding: 0 4px;
+    }
+    .seg-legend {
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px;
+      font-size: 0.76rem; color: #334155;
+    }
+    .seg-legend span { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+    /* FILTROS */
+    .filters-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field label {
+      display: block; font-size: 0.74rem; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; margin-bottom: 4px;
+    }
+    .field select, .field input, .field textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 0.85rem; background: #fff; color: var(--text);
+      font-family: inherit;
+    }
+    .field select:focus, .field input:focus, .field textarea:focus {
+      outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(2,132,199,0.14);
+    }
+    .field input[readonly] { background: #f1f5f9; color: #475569; font-weight: 600; }
+
+    /* GRID DE GRÁFICOS */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 1024px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-box { position: relative; height: 330px; width: 100%; }
+
+    /* TABLA */
+    .table-tools {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      min-width: 260px; flex: 1; max-width: 420px;
+      padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.86rem;
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; background: #fff; }
+    thead th {
+      background: var(--navy); color: #fff; font-weight: 600;
+      padding: 10px 8px; text-align: left; white-space: nowrap;
+      position: sticky; top: 0;
+    }
+    tbody td {
+      padding: 8px; border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    .comment-cell { max-width: 300px; min-width: 180px; white-space: pre-wrap; text-align: justify; font-size: 0.76rem; }
+
+    /* BADGES CONDICIÓN */
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap; text-align: center;
+    }
+    .b-NORMAL { background: var(--c-normal-bg); color: var(--c-normal-txt); border: 1px solid #86efac; }
+    .b-TOLERABLE { background: var(--c-tolerable-bg); color: var(--c-tolerable-txt); }
+    .b-ALERTA { background: var(--c-alerta-bg); color: var(--c-alerta-txt); }
+    .b-ALARMA { background: var(--c-alarma-bg); color: var(--c-alarma-txt); }
+    .b-NO-MONITOREADO { background: var(--c-nomon-bg); color: var(--c-nomon-txt); }
+    .b-MONITOREADO { background: #e0f2fe; color: #0369a1; }
+
+    /* FORMULARIO */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .form-span-2 { grid-column: span 2; }
+    .form-span-full { grid-column: 1 / -1; }
+    @media (max-width: 768px) { .form-span-2 { grid-column: span 1; } }
+
+    .motivo-box {
+      background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px;
+      padding: 12px; display: none;
+    }
+    .motivo-box.show { display: block; }
+
+    /* GESTOR PDF */
+    .pdf-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 16px;
+      min-height: 620px;
+    }
+    @media (max-width: 960px) { .pdf-layout { grid-template-columns: 1fr; } }
+    .pdf-list { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; }
+    .pdf-item {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      background: #f8fafc; cursor: pointer; transition: all 0.15s;
+    }
+    .pdf-item:hover, .pdf-item.active { border-color: var(--accent); background: #eff6ff; }
+    .pdf-viewer-frame {
+      width: 100%; height: 600px; border: 1px solid var(--border);
+      border-radius: 10px; background: #1e293b;
+    }
+    .empty-state {
+      display: grid; place-items: center; height: 100%; min-height: 300px;
+      color: var(--muted); text-align: center; padding: 24px;
+    }
+
+    /* PAGINACIÓN */
+    .pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 0.82rem; color: var(--muted);
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--navy); color: #fff;
+      padding: 12px 18px; border-radius: 10px; font-size: 0.86rem; font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.22); z-index: 200;
+      opacity: 0; transform: translateY(15px); transition: all 0.25s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">MP</div>
+      <div>
+        <h1>Mantenimiento Predictivo — Refinería de Petróleo</h1>
+        <p id="statusSubtitle">Informe Diario de Ruta • Catálogos y KPIs Integrados</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <label class="btn btn-outline" title="Cargar Informe Diario de Ruta.xlsx completo">
+        📂 Importar Excel (.xlsx)
+        <input type="file" id="excelImportInput" accept=".xlsx,.xls" hidden />
+      </label>
+      <button class="btn btn-success" onclick="exportStyledExcel()">📊 Exportar Excel + KPI</button>
+      <button class="btn btn-outline" onclick="exportCSV()">📄 CSV</button>
+      <button class="btn btn-primary" onclick="openTab('tab-registro'); resetForm();">➕ Nuevo Monitoreo</button>
+    </div>
+  </header>
+
+  <!-- NAVEGACIÓN -->
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-tab="tab-dashboard" onclick="openTab('tab-dashboard')">📊 Dashboard & KPIs</button>
+    <button class="nav-tab" data-tab="tab-registro" onclick="openTab('tab-registro')">📝 Ingreso / Edición de Ruta</button>
+    <button class="nav-tab" data-tab="tab-tabla" onclick="openTab('tab-tabla')">📋 Historial de Inspecciones (<span id="badgeTotalRows">0</span>)</button>
+    <button class="nav-tab" data-tab="tab-pdf" onclick="openTab('tab-pdf')">📑 Informes PDF (<span id="badgeTotalPdfs">0</span>)</button>
+  </nav>
+
+  <main class="container">
+
+    <!-- ==================== PESTAÑA 1: DASHBOARD & KPIs ==================== -->
+    <section id="tab-dashboard" class="tab-panel active">
+
+      <!-- 3. KPIs GENERALES (RESUMEN EJECUTIVO SUPERIOR) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Resumen Ejecutivo — KPIs Generales</div>
+            <div class="card-subtitle">Barras agrupadas/segmentadas de cumplimiento y condición de equipos</div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <div class="field" style="min-width:140px;">
+              <label>KPI Programado</label>
+              <select id="kpiProgramado" onchange="renderExecutiveKPIs()">
+                <option value="">Todos (SI / NO)</option>
+                <option value="SI">SI (Programado)</option>
+                <option value="NO">NO (No Programado)</option>
+              </select>
+            </div>
+            <div class="field" style="min-width:170px;">
+              <label>KPI Mes Inspeccionado</label>
+              <select id="kpiMes" onchange="renderExecutiveKPIs()">
+                <option value="">Todos los Meses</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-numbers" id="kpiCardsRow"></div>
+
+        <div class="kpi-grid">
+          <!-- Barra 1: Monitoreado vs No Monitoreado -->
+          <div class="seg-bar-wrap">
+            <div class="seg-bar-title">
+              <span>Cumplimiento de Monitoreo (% Monitoreados vs. No Monitoreados)</span>
+              <span id="kpiMonTotalLbl" style="color:var(--muted);">0 equipos</span>
+            </div>
+            <div class="seg-bar" id="barMonitoreo"></div>
+            <div class="seg-legend" id="legendMonitoreo"></div>
+          </div>
+
+          <!-- Barra 2: Condiciones (Normal, Tolerable, Alerta, Alarma) -->
+          <div class="seg-bar-wrap">
+            <div class="seg-bar-title">
+              <span>Distribución de Condición Operativa (% sobre Monitoreados)</span>
+              <span id="kpiCondTotalLbl" style="color:var(--muted);">0 monitoreados</span>
+            </div>
+            <div class="seg-bar" id="barCondiciones"></div>
+            <div class="seg-legend" id="legendCondiciones"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. FILTROS GLOBALES -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Filtros Globales de Análisis</div>
+          <button class="btn btn-light btn-sm" onclick="clearGlobalFilters()">🔄 Limpiar Filtros</button>
+        </div>
+        <div class="filters-grid">
+          <div class="field">
+            <label>Año</label>
+            <select id="fAnio" onchange="applyFilters()"><option value="">Todos</option></select>
+          </div>
+          <div class="field">
+            <label>Mes Inspeccionado</label>
+            <select id="fMes" onchange="applyFilters()"><option value="">Todos</option></select>
+          </div>
+          <div class="field">
+            <label>Semana (01–12)</label>
+            <select id="fSemana" onchange="applyFilters()">
+              <option value="">Todas</option>
+              <option value="01">Semana 01</option><option value="02">Semana 02</option>
+              <option value="03">Semana 03</option><option value="04">Semana 04</option>
+              <option value="05">Semana 05</option><option value="06">Semana 06</option>
+              <option value="07">Semana 07</option><option value="08">Semana 08</option>
+              <option value="09">Semana 09</option><option value="10">Semana 10</option>
+              <option value="11">Semana 11</option><option value="12">Semana 12</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Fecha Ejecutada</label>
+            <input type="date" id="fFecha" onchange="applyFilters()" />
+          </div>
+          <div class="field">
+            <label>Área</label>
+            <select id="fArea" onchange="applyFilters()">
+              <option value="">Todas</option>
+              <option value="Destilación">Destilación</option>
+              <option value="Conversión">Conversión</option>
+              <option value="T&T/C.I.">T&amp;T/C.I.</option>
+              <option value="OPE DESP">OPE DESP</option>
+              <option value="Energía">Energía</option>
+              <option value="Laboratorio">Laboratorio</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Unidad</label>
+            <select id="fUnidad" onchange="applyFilters()"><option value="">Todas</option></select>
+          </div>
+          <div class="field">
+            <label>Verificador</label>
+            <select id="fVerificador" onchange="applyFilters()">
+              <option value="">Todos</option>
+              <option value="1">Verificador 1</option>
+              <option value="2">Verificador 2</option>
+              <option value="3">Verificador 3</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Programado</label>
+            <select id="fProgramado" onchange="applyFilters()">
+              <option value="">Todos</option>
+              <option value="SI">SI</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRÁFICOS DE ANÁLISIS -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Distribución % de Condiciones por Área</div>
+              <div class="card-subtitle">NORMAL, TOLERABLE, ALERTA y ALARMA (Barras agrupadas)</div>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chartCondArea"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Pareto de Modos de Falla por Área</div>
+              <div class="card-subtitle">Frecuencia de fallas y % acumulado (Ley 80/20)</div>
+            </div>
+            <div class="field" style="min-width:150px;">
+              <select id="paretoAreaFilter" onchange="renderParetoChart()">
+                <option value="">Todas las Áreas</option>
+                <option value="Destilación">Destilación</option>
+                <option value="Conversión">Conversión</option>
+                <option value="T&T/C.I.">T&amp;T/C.I.</option>
+                <option value="OPE DESP">OPE DESP</option>
+                <option value="Energía">Energía</option>
+                <option value="Laboratorio">Laboratorio</option>
+              </select>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chartPareto"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Cumplimiento de Monitoreo por Unidad (%)</div>
+              <div class="card-subtitle">% Monitoreado vs. % No Monitoreado</div>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chartCumplUnidad"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Cumplimiento de Monitoreo por Mes (%)</div>
+              <div class="card-subtitle">Evolución mensual de ejecución de ruta</div>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chartCumplMes"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PESTAÑA 2: INGRESO / EDICIÓN ==================== -->
+    <section id="tab-registro" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="formTitle">Registrar Nuevo Monitoreo Diario de Ruta</div>
+            <div class="card-subtitle">Al seleccionar el TAG se autocompletan Unidad, Ubicación (Planta), Área y Verificador</div>
+          </div>
+          <button class="btn btn-light btn-sm" onclick="resetForm()">🧹 Limpiar Formulario</button>
+        </div>
+
+        <form id="monitoreoForm" onsubmit="saveRecord(event)">
+          <input type="hidden" id="editId" value="" />
+          <div class="form-grid">
+            <div class="field">
+              <label>TAG del Equipo *</label>
+              <input type="text" id="inTag" list="tagsDatalist" placeholder="Ej. 04P3A, 52G1, 01P2B..." required oninput="onTagChange()" />
+              <datalist id="tagsDatalist"></datalist>
+            </div>
+            <div class="field">
+              <label>Denominación (Activo)</label>
+              <input type="text" id="inDenominacion" readonly placeholder="Autocompletado..." />
+            </div>
+            <div class="field">
+              <label>Clase de Equipo</label>
+              <input type="text" id="inClase" readonly placeholder="Autocompletado..." />
+            </div>
+            <div class="field">
+              <label>Unidad *</label>
+              <select id="inUnidad" required onchange="onUnidadManualChange()"></select>
+            </div>
+            <div class="field">
+              <label>Ubicación (Planta) *</label>
+              <input type="text" id="inUbicacion" required placeholder="Autocompletado por TAG o Unidad" />
+            </div>
+            <div class="field">
+              <label>Área *</label>
+              <select id="inArea" required>
+                <option value="">Seleccione...</option>
+                <option value="Destilación">Destilación</option>
+                <option value="Conversión">Conversión</option>
+                <option value="T&T/C.I.">T&amp;T/C.I.</option>
+                <option value="OPE DESP">OPE DESP</option>
+                <option value="Energía">Energía</option>
+                <option value="Laboratorio">Laboratorio</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Verificador *</label>
+              <select id="inVerificador" required>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Programado *</label>
+              <select id="inProgramado" required>
+                <option value="SI">SI</option>
+                <option value="NO">NO</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Año *</label>
+              <input type="number" id="inAnio" value="2026" min="2020" max="2035" required />
+            </div>
+            <div class="field">
+              <label>Semana (01–12) *</label>
+              <select id="inSemana" required>
+                <option value="01">01</option><option value="02">02</option><option value="03">03</option>
+                <option value="04">04</option><option value="05">05</option><option value="06">06</option>
+                <option value="07">07</option><option value="08">08</option><option value="09">09</option>
+                <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Fecha Programada *</label>
+              <input type="date" id="inFechaProg" required />
+            </div>
+            <div class="field">
+              <label>Fecha Ejecutada *</label>
+              <input type="date" id="inFechaEjec" required onchange="syncMesInspeccionado()" />
+            </div>
+            <div class="field">
+              <label>Mes Inspeccionado *</label>
+              <input type="text" id="inMes" required placeholder="Ej. Diciembre-2026" />
+            </div>
+            <div class="field">
+              <label>Condición *</label>
+              <select id="inCondicion" required onchange="onCondicionChange()">
+                <option value="NORMAL">NORMAL</option>
+                <option value="TOLERABLE">TOLERABLE</option>
+                <option value="ALERTA">ALERTA</option>
+                <option value="ALARMA">ALARMA</option>
+                <option value="NO MONITOREADO">NO MONITOREADO</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Condición de Monitoreo</label>
+              <input type="text" id="inCondMonitoreo" value="MONITOREADO" readonly />
+            </div>
+
+            <!-- Motivo obligatorio si NO MONITOREADO -->
+            <div class="field motivo-box form-span-full" id="motivoWrapper">
+              <label style="color:#9a3412;">Motivo de No Monitoreado (Obligatorio) *</label>
+              <select id="inMotivo">
+                <option value="">-- Seleccione el motivo --</option>
+                <option value="POR PRODUCCIÓN">POR PRODUCCIÓN</option>
+                <option value="POR MANTENIMIENTO">POR MANTENIMIENTO</option>
+                <option value="POR SEGURIDAD">POR SEGURIDAD</option>
+              </select>
+            </div>
+
+            <!-- Cascada Componente -> Modo de Falla -->
+            <div class="field">
+              <label>Componente</label>
+              <select id="inComponente" onchange="onComponenteChange()">
+                <option value="">-- Ninguno / Seleccione --</option>
+              </select>
+            </div>
+            <div class="field form-span-2">
+              <label>Modo de Falla (Cascada por Componente)</label>
+              <select id="inModoFalla">
+                <option value="">-- Seleccione primero un Componente --</option>
+              </select>
+            </div>
+
+            <div class="field form-span-full">
+              <label>Comentario del Verificador (Vibraciones mm/s, Envolvente gE, Temperatura °C, Presiones Kgf/cm²)</label>
+              <textarea id="inComentario" rows="3" placeholder="Ej. Motor: 1.85mm/s LC, 0.90gE LC, Tmax 46°C. Bomba: 2.10mm/s LC, 3.10gE LL, Tmax 58°C. Presión descarga 14 Kgf/cm²."></textarea>
+            </div>
+          </div>
+
+          <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary">💾 Guardar Registro</button>
+            <button type="button" class="btn btn-light" onclick="openTab('tab-tabla')">Cancelar</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== PESTAÑA 3: TABLA DE DETALLE ==================== -->
+    <section id="tab-tabla" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Historial de Inspecciones — Hoja Reporte</div>
+            <div class="card-subtitle">Búsqueda rápida por TAG, planta, componente, modo de falla o comentario técnico</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-success btn-sm" onclick="exportStyledExcel()">📊 Exportar Filtrados (.xlsx)</button>
+            <button class="btn btn-light btn-sm" onclick="exportCSV()">📄 Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="table-tools">
+          <input type="text" id="tableSearch" class="search-input" placeholder="🔍 Buscar por TAG, componente, modo de falla o comentario..." oninput="currentPage=1; renderTable()" />
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="tableCondFilter" class="btn btn-light btn-sm" onchange="currentPage=1; renderTable()">
+              <option value="">Todas las Condiciones</option>
+              <option value="NORMAL">NORMAL</option>
+              <option value="TOLERABLE">TOLERABLE</option>
+              <option value="ALERTA">ALERTA</option>
+              <option value="ALARMA">ALARMA</option>
+              <option value="NO MONITOREADO">NO MONITOREADO</option>
+            </select>
+            <button class="btn btn-light btn-sm" onclick="resetDemoData()" title="Restaurar datos iniciales">↺ Restaurar Base Inicial</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ITEM</th>
+                <th>AÑO</th>
+                <th>SEM</th>
+                <th>TAG</th>
+                <th>PROG</th>
+                <th>UND</th>
+                <th>UBICACIÓN (PLANTA)</th>
+                <th>ÁREA</th>
+                <th>VERIF</th>
+                <th>F. PROG</th>
+                <th>F. EJEC</th>
+                <th>CONDICIÓN</th>
+                <th>COMPONENTE</th>
+                <th>MODO DE FALLA</th>
+                <th>COMENTARIO DE VERIFICADOR</th>
+                <th>MOTIVO NO MON.</th>
+                <th>MONITOREADO</th>
+                <th>MES</th>
+                <th>ACCIONES</th>
+              </tr>
+            </thead>
+            <tbody id="reporteTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <div id="paginationInfo">Mostrando 0 de 0</div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-light btn-sm" onclick="changePage(-1)">◀ Anterior</button>
+            <span id="pageIndicator" style="padding:5px 10px; font-weight:700;">1 / 1</span>
+            <button class="btn btn-light btn-sm" onclick="changePage(1)">Siguiente ▶</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PESTAÑA 4: GESTOR DE INFORMES PDF ==================== -->
+    <section id="tab-pdf" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Gestor y Visor Integrado de Informes Técnicos (PDF)</div>
+            <div class="card-subtitle">Sube reportes de análisis vibracional, termografía o fallas y consúltalos directamente en pantalla</div>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:16px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid var(--border);">
+          <div class="field">
+            <label>Archivo PDF *</label>
+            <input type="file" id="pdfFileInput" accept="application/pdf" />
+          </div>
+          <div class="field">
+            <label>TAG Relacionado</label>
+            <input type="text" id="pdfTag" list="tagsDatalist" placeholder="Ej. 52G1, 04P3A..." />
+          </div>
+          <div class="field">
+            <label>N° / Código de Informe</label>
+            <input type="text" id="pdfCode" placeholder="Ej. REPORTE AV 52G1 12.12.26" />
+          </div>
+          <div class="field">
+            <label>Área</label>
+            <select id="pdfArea">
+              <option value="Destilación">Destilación</option>
+              <option value="Conversión">Conversión</option>
+              <option value="T&T/C.I.">T&amp;T/C.I.</option>
+              <option value="OPE DESP">OPE DESP</option>
+              <option value="Energía">Energía</option>
+              <option value="Laboratorio">Laboratorio</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="uploadPdf()">⬆️ Cargar Informe PDF</button>
+          </div>
+        </div>
+
+        <div class="pdf-layout">
+          <div>
+            <input type="text" id="pdfSearch" class="search-input" style="width:100%; max-width:none; margin-bottom:10px;" placeholder="🔍 Filtrar PDF por TAG, nombre o área..." oninput="renderPdfList()" />
+            <div class="pdf-list" id="pdfList"></div>
+          </div>
+          <div id="pdfViewerContainer">
+            <div class="empty-state" style="border:1px dashed #cbd5e1; border-radius:10px;">
+              <div>
+                <div style="font-size:2.4rem; margin-bottom:8px;">📑</div>
+                <strong>Selecciona un informe PDF de la lista</strong>
+                <p style="font-size:0.82rem; margin-top:4px;">Los archivos se guardan localmente en IndexedDB de tu navegador.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+/* ============================================================================
+   1. CATÁLOGOS EXTRAÍDOS DE "Informe Diario de Ruta.xlsx"
+============================================================================ */
+
+// Hoja "Distribución" (43 unidades exactas)
+const CATALOGO_DISTRIBUCION = [
+  { unidad: "1", planta: "Destilación primaria I (UDP-I)", area: "Destilación", verificador: "1" },
+  { unidad: "2", planta: "Destilación primaria II (UDP-II)", area: "Destilación", verificador: "1" },
+  { unidad: "3", planta: "Destilación al vacío I (UDV-I)", area: "Destilación", verificador: "1" },
+  { unidad: "4", planta: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1" },
+  { unidad: "15", planta: "Merox de Gasolina (UDP-I)", area: "Destilación", verificador: "1" },
+  { unidad: "16", planta: "Merox de Kerosene (UDP-I)", area: "Destilación", verificador: "1" },
+  { unidad: "18", planta: "Merox de Kerosene (UDP-II)", area: "Destilación", verificador: "1" },
+  { unidad: "19", planta: "Merox de Gasolina (Visbreaking)", area: "Destilación", verificador: "1" },
+  { unidad: "24", planta: "Visbreaking (UVB)", area: "Destilación", verificador: "1" },
+  { unidad: "36", planta: "Operaciones de despacho", area: "OPE DESP", verificador: "1" },
+  { unidad: "59", planta: "Aminas III", area: "Destilación", verificador: "1" },
+  { unidad: "17", planta: "Merox de Gasolina FCC", area: "Conversión", verificador: "2" },
+  { unidad: "20", planta: "Hidrotratamiento de Nafta (HTN) + Hidrogenación Selectiva (SHU)", area: "Conversión", verificador: "2" },
+  { unidad: "21", planta: "Craqueo Catalítico (FCC)", area: "Conversión", verificador: "2" },
+  { unidad: "22", planta: "Reformado Catalítico (UF/PT)", area: "Conversión", verificador: "2" },
+  { unidad: "23", planta: "Recuperación de Gases (URG)", area: "Conversión", verificador: "2" },
+  { unidad: "25", planta: "Isomerización de Gasolina Ligera", area: "Conversión", verificador: "2" },
+  { unidad: "26", planta: "Destilados Medios (HDS)", area: "Conversión", verificador: "2" },
+  { unidad: "27", planta: "Reformado de Gasolina Pesada (URC)", area: "Conversión", verificador: "2" },
+  { unidad: "28", planta: "Flare (KO)", area: "Conversión", verificador: "2" },
+  { unidad: "41", planta: "Aceite Combustible", area: "Energía", verificador: "2" },
+  { unidad: "42", planta: "Generación de Vapor", area: "Energía", verificador: "2" },
+  { unidad: "43", planta: "Aire Comprimido", area: "Energía", verificador: "2" },
+  { unidad: "44", planta: "Agua Cruda", area: "Energía", verificador: "2" },
+  { unidad: "45", planta: "Tratamiento de Agua-Osmosis", area: "Energía", verificador: "2" },
+  { unidad: "46", planta: "Agua de Enfriamiento", area: "Energía", verificador: "2" },
+  { unidad: "57", planta: "Agua Potable", area: "Energía", verificador: "2" },
+  { unidad: "31", planta: "Almacenamiento de Crudo / Centros de Bombeo", area: "T&T/C.I.", verificador: "3" },
+  { unidad: "32", planta: "Blending", area: "T&T/C.I.", verificador: "3" },
+  { unidad: "33", planta: "Blending", area: "T&T/C.I.", verificador: "3" },
+  { unidad: "35", planta: "Embarque", area: "T&T/C.I.", verificador: "3" },
+  { unidad: "37", planta: "Efluentes", area: "Energía", verificador: "3" },
+  { unidad: "39", planta: "Almacenamiento de Asfalto", area: "T&T/C.I.", verificador: "3" },
+  { unidad: "40", planta: "Tratamiento Biológico", area: "Energía", verificador: "3" },
+  { unidad: "441", planta: "Pozos de Agua", area: "Energía", verificador: "3" },
+  { unidad: "48", planta: "Aminas", area: "Energía", verificador: "3" },
+  { unidad: "50", planta: "Cogeneración", area: "Energía", verificador: "3" },
+  { unidad: "51", planta: "Aguas Ácidas", area: "Energía", verificador: "3" },
+  { unidad: "52", planta: "Sodas Gastadas", area: "Energía", verificador: "3" },
+  { unidad: "53", planta: "Aminas II + Recuperación de Azufre", area: "Energía", verificador: "3" },
+  { unidad: "63", planta: "Servicios Auxiliares Bloques DM y GA II", area: "Energía", verificador: "3" },
+  { unidad: "95", planta: "Laboratorio", area: "Laboratorio", verificador: "3" }
+];
+
+// Hoja "Modo de falla" (34 componentes con sus modos en cascada exactos del Excel)
+let CATALOGO_MODOS_FALLA = {
+  "ACOPLAMIENTO": [
+    "CORROSIÓN","DESALINEAMIENTO DE EJES","DESBALANCE","DESGASTE DE ELEMENTOS",
+    "EXCENTRICIDAD","FALLA POR FATIGA","ROTURA DE COMPONENTES","DESALINEAMIENTO DE CARDAN",
+    "DESGASTE DE COMPONENTES DE CARDAN","IMPACTOS","DESGASTE DE COMPONENTES","TIRO DE TUBERÍAS"
+  ],
+  "AGITADOR": [
+    "DESBALANCE DE ROTOR","EXCENTRICIDAD","FALLA DE RODAMIENTOS","FALLA EN EJE",
+    "FALLA EN SISTEMA DE TRANSMISIÓN","FRACTURA DE PALETAS","ROZAMIENTO",
+    "SOBRECALENTAMIENTO","SOLTURA MECÁNICA","DEFICIENCIAS DE LUBRICACIÓN","DESGASTE DE COMPONENTES"
+  ],
+  "BOMBA_ACEITE": [
+    "PERDIDA DE CAUDAL","FALLA EN CARCASA","FALLA EN FILTRO","FALLA EN FILTRO DE SUCIÓN",
+    "FALLA EN IMPULSOR","FALLA EN RODAMIENTOS","FALLA EN SELLO MECÁNICO","FALLA EN VÁLVULA DE ALIVIO",
+    "FUGA DE ACEITE-RETEN","ROZAMIENTO","SOBRECALENTAMIENTO","SOLTURA MECÁNICA","DESGASTE DE COMPONENTES"
+  ],
+  "BOMBA_CENTRÍFUGA": [
+    "FALLA EN SELLO MECÁNICO","FALLA EN IMPULSOR","FALLA EN RODAMIENTOS","FALLA EN FILTRO DE SUCIÓN",
+    "FALLA EN VÁLVULA DE ALIVIO","FALLA EN CARCASA","ROZAMIENTO","SOLTURA MECÁNICA","HOLGURA",
+    "FUGA DE ACEITE-RETEN","SOBRECALENTAMIENTO","CAVITACIÓN","DEGRADACIÓN DE LUBRICANTE",
+    "PERDIDA DE PRESIÓN","PERDIDA DE CAUDAL","DESBALANCE","RESONANCIA","IMPACTOS","CONDICIÓN DE OPERACIÓN"
+  ],
+  "BOMBA_DIAFRAGMA": [
+    "PERDIDA DE CAUDAL","FALLA EN DIAFRAGMA","FALLA EN RODAMIENTOS","FUGAS POR SELLO",
+    "FALLA EN PRESIÓN DE AIRE","OBSTRUCCIÓN EN VÁLVULAS","DAÑO EN VÁLVULAS",
+    "FUGAS EN CONEXIONES/EMPAQUE","FATIGA EN COMPONENTES","CORROSIÓN","ROZAMIENTO",
+    "SOLTURA MECÁNICA","HOLGURA","FUGA DE ACEITE-RETEN","SOBRECALENTAMIENTO"
+  ],
+  "BOMBA_DOSIFICADORA": [
+    "PERDIDA DE CAUDAL","FALLA EN RODAMIENTOS","ROTURA DE DIAFRAGMA","FUGAS POR SELLO MECÁNICO",
+    "FUGAS EN CONEXIONES","CAVITACIÓN","OBSTRUCCIÓN EN VÁLVULAS","FATIGA EN COMPONENTES",
+    "CORROSIÓN","ROZAMIENTO","SOLTURA MECÁNICA","HOLGURA","FUGA DE ACEITE-RETEN","SOBRECALENTAMIENTO"
+  ],
+  "BOMBA_ENGRANAJES": [
+    "FALLA EN RODAMIENTOS","DESGASTE DE ENGRANAJES","DESGASTE DE COMPONENTES","FUGAS POR SELLO MECÁNICO",
+    "CAVITACIÓN","FATIGA EN COMPONENTES","ROZAMIENTO","SOLTURA MECÁNICA","HOLGURA",
+    "FUGA DE ACEITE-RETEN","SOBRECALENTAMIENTO","FALLA EN FILTRO DE SUCCIÓN","DEGRADACIÓN DE LUBRICANTE","IMPACTOS"
+  ],
+  "BOMBA_LÓBULOS": [
+    "CAVITACIÓN","CORROSIÓN","DEGRADACIÓN DE LUBRICANTE","DESGASTE DE LÓBULOS","FALLA EN RODAMIENTOS",
+    "FATIGA EN COMPONENTES","FUGA DE ACEITE-RETEN","FUGAS EN CONEXIONES","FUGAS POR SELLO MECÁNICO",
+    "HOLGURA","OBSTRUCCIÓN EN VÁLVULAS","PERDIDA DE CAUDAL","PERDIDA DE PRESIÓN","SOBRECALENTAMIENTO"
+  ],
+  "BOMBA_RECIPROCANTE": [
+    "DESALINEAMIENTO DE EMBOLO","DESGASTE DE COMPONENTES","FATIGA EN COMPONENTES","FUGA DE ACEITE-RETEN",
+    "FUGAS EN CONEXIONES","HOLGURA","IMPACTOS","OBSTRUCCIÓN EN SUCCIÓN/DESCARGA",
+    "OBSTRUCCIÓN EN VÁLVULAS","PÉRDIDA DE CAUDAL","PÉRDIDA DE PRESIÓN","ROZAMIENTO","SOBRECALENTAMIENTO"
+  ],
+  "BOMBA_CENTRÍFUGA_LODOS": [
+    "CAVITACIÓN","DESGASTE DE COMPONENTES","FUGA DE ACEITE-RETEN","FUGAS EN CONEXIONES","HOLGURA",
+    "IMPACTOS","OBSTRUCCIÓN EN SUCCIÓN/DESCARGA","OBSTRUCCIÓN EN VÁLVULAS","PÉRDIDA DE CAUDAL",
+    "PÉRDIDA DE PRESIÓN","ROZAMIENTO","SOBRECALENTAMIENTO","CONDICIÓN DE OPERACIÓN","BOMBA TRABADA"
+  ],
+  "BOMBA_TORNILLOS_EXCÉNTRICO": [
+    "CAVITACIÓN","DESGASTE DE COMPONENTES","FUGA DE ACEITE-RETEN","FUGAS EN CONEXIONES","HOLGURA",
+    "IMPACTOS","OBSTRUCCIÓN EN SUCCIÓN/DESCARGA","OBSTRUCCIÓN EN VÁLVULAS","PÉRDIDA DE CAUDAL",
+    "PÉRDIDA DE PRESIÓN","ROZAMIENTO","SOBRECALENTAMIENTO","CONDICIÓN DE OPERACIÓN","BOMBA TRABADA"
+  ],
+  "CAJA_MULTIPLICADORA": [
+    "FALLA EN RODAMIENTOS","DESGASTE DE ENGRANAJES","CONTAMINACIÓN DE LUBRICANTE","FUGA DE LUBRICANTE",
+    "SOBRECALENTAMIENTO","FATIGA DE EJE","FALLA EN SELLO MECÁNICO","FALLA EN BOMBA DE LUBRICACIÓN",
+    "BAJA PRESIÓN DE LUBRICACIÓN","HOLGURA","PÉRDIDA DE CAUDAL","PÉRDIDA DE PRESIÓN","ROZAMIENTO","RESONANCIA DE ENGRANAJES"
+  ],
+  "CAJA_REDUCTORA": [
+    "FALLA EN RODAMIENTOS","DESGASTE DE ENGRANAJES","CONTAMINACIÓN DE LUBRICANTE","FUGA DE LUBRICANTE",
+    "SOBRECALENTAMIENTO","FATIGA DE EJE","FALLA EN SELLO MECÁNICO","FALLA EN BOMBA DE LUBRICACIÓN",
+    "BAJA PRESIÓN DE LUBRICACIÓN","HOLGURA","PÉRDIDA DE CAUDAL","PÉRDIDA DE PRESIÓN","ROZAMIENTO","BAJO NIVEL DE ACEITE"
+  ],
+  "CARTER": [
+    "FISURA","DEFORMACIÓN","CONTAMINACIÓN DE LUBRICANTE","FUGA DE LUBRICANTE","SOBRECALENTAMIENTO",
+    "FALLA DE COJINETES","SOLTURA DE PERNOS","HOLGURA","ROZAMIENTO","DESGASTE DE COMPONENTES"
+  ],
+  "COMPRESOR_CENTRIFUGO": [
+    "FALLA EN RODAMIENTOS","FUGAS EN RETENES","DESGASTE DE COMPONENTES","CONTAMINACIÓN DE LUBRICANTE",
+    "FUGA DE LUBRICANTE","SOBRECALENTAMIENTO","DESBALANCE","SOLTURA MECÁNICA"
+  ],
+  "COMPRESOR_RECIPROCANTE": [
+    "FALLA EN PISTON","FALLA EN CILINDRO","FALLA EN VÁLVULA DE SUCCIÓN","FALLA EN VÁLVULA DE DESCARGA",
+    "SOBRECALENTAMIENTO EN V. SUCCIÓN","SOBRECALENTAMIENTO EN V. DESCARGA","CONTAMINACIÓN DE LUBRICANTE",
+    "FALLA EN CIGUEÑAL","FALLA EN BIELA","SOLTURA MECÁNICA CROSS HEAD","HOLGURA EN COJINETES",
+    "IMPACTOS","FALLA EN SISTEMA DE LUBRICACIÓN"
+  ],
+  "COMPRESOR_TORNILLOS": [
+    "CAVITACIÓN","DESGASTE DE COMPONENTES","FUGA DE ACEITE-RETEN","FUGAS EN CONEXIONES","HOLGURA",
+    "IMPACTOS","OBSTRUCCIÓN EN SUCCIÓN/DESCARGA","OBSTRUCCIÓN EN VÁLVULAS","PÉRDIDA DE CAUDAL",
+    "PÉRDIDA DE PRESIÓN","ROZAMIENTO","SOBRECALENTAMIENTO"
+  ],
+  "ESTRUCTURA": [
+    "DEBILITAMIENTO","DEFORMACIÓN","CORROSIÓN","DAÑO EN GROUTING","DESNIVEL","RESONANCIA",
+    "SOLTURA DE PERNO","ROTURA DE PERNO","FALTA DE RIGIDEZ"
+  ],
+  "EXTRACTOR": [
+    "CHUMACERAS","FALLA EN RODAMIENTOS","CONTAMINACIÓN DE LUBRICANTE","FUGA DE LUBRICANTE",
+    "SOBRECALENTAMIENTO","HOLGURA","SOLTURA MECÁNICA","DESBALANCE","EXCENTRICIDAD",
+    "FALTA DE LUBRICANTE","SOBRE LUBRICADO","IMPACTOS"
+  ],
+  "FAJAS": [
+    "DESGASTE","ROTURA","RESONANCIA","DESALINEAMIENTO","RUIDO","DESTENSADO","DESLIZAMIENTO"
+  ],
+  "INSTRUMENTACIÓN": [
+    "MANÓMETRO DAÑADO","INDICADOR DE TEMPERATURA DAÑADO","SENSOR DE VIBRACIÓN","VIBROSWITH",
+    "FALLA EN TRANSMISIÓN DE PRESIÓN","FALLA EN TRANSMISIÓN DE TEMPERATURA","FALLA EN SENSOR DE CAIDA DE VÁSTAGO"
+  ],
+  "MOTOR_COMBUSTIÓN_INTERNA": [
+    "FALLA EN SISTEMA DE COMBUSTIÓN","FALLA EN SISTEMA DE COMBUSTIBLE","FALLA EN SISTEMA DE LUBRICACIÓN",
+    "FALLA EN SISTEMA DE REFRIGERACIÓN","FALLA EN COMPONENTES MECÁNICOS","HOLGURA","SOLTURA MECÁNICA",
+    "DEBILITAMIENTO ESTRUCTURAL","SOBRECALENTAMIENTO","CONDICIÓN DE OPERACIÓN",
+    "DESGASTE DE COMPONENTES INTERNOS","FUGAS DE GAS POR DUCTOS DE ALIVIO","ROZAMIENTO","RUIDO ELEVADO"
+  ],
+  "MOTOR_ELÉCTRICO": [
+    "CORTOCIRCUITO","FALLA ELÉCTRICA","FALLA EN ESTATOR","FALLA EN RODAMIENTOS","FALLA EN ROTOR",
+    "FALLA EN VENTILADOR","PATA COJA","RUIDO","SOBRECALENTAMIENTO","SOLTURA MECÁNICA",
+    "DEFICIENCIAS DE LUBRICACIÓN","RESONANCIA","DESBALANCE"
+  ],
+  "POLEA_CONDUCIDA": ["DESGASTE DE CANALES","EXCENTRICIDAD","DESBALANCE"],
+  "POLEA_MOTRIZ": ["DESGASTE DE CANALES","EXCENTRICIDAD","DESBALANCE"],
+  "POLEAS_FAJAS_DENTADAS": ["DESGASTE","ROTURA","RESONANCIA","DESALINEAMIENTO","RUIDO","DESTENSADO","DESLIZAMIENTO"],
+  "SELLO_MECÁNICO": [
+    "FUGA DE PRODUCTO","FUGA DE ACEITE FLUIDO BARRERA","FUGA POR CONEXIONES","FALLA EN SISTEMA DE REFRIGERACIÓN",
+    "SOBRECALENTAMIENTO","ROZAMIENTO","CONTAMINACIÓN","PLAN 21-FUGA DE PRODUCTO",
+    "PLAN 21-FALLA EN SISTEMA DE REFRIGERACIÓN","PLAN 21-FUGA POR CONEXIONES","PLAN 23-FUGA DE PRODUCTO",
+    "PLAN 23-FALLA EN SISTEMA DE REFRIGERACIÓN","PLAN 23-FUGA POR CONEXIONES","PLAN 32-FUGA DE FLUSHING"
+  ],
+  "SELLO_PRENSA_ESTOPA": ["FUGA DE PRODUCTO","SOLTURA DE PERNOS","SOBRECALENTAMIENTO"],
+  "SOPLADOR": [
+    "CHUMACERAS","FALLA EN RODAMIENTOS","CONTAMINACIÓN DE LUBRICANTE","FUGA DE LUBRICANTE",
+    "SOBRECALENTAMIENTO","HOLGURA","SOLTURA MECÁNICA","DESBALANCE","EXCENTRICIDAD",
+    "FALTA DE LUBRICANTE","SOBRE LUBRICADO"
+  ],
+  "TUBERÍAS": ["RESONANCIA","TIRO DE TUBERÍAS","DEFORMACIÓN DE SOPORTE"],
+  "TURBINA_GAS": [
+    "HOLGURA","INCREMENTO EN ALTA FRECUECNCIA","DESBALANCE","FUGA DE LUBRICANTE","SOLTURA MECÁNICA","EXCENTRICIDAD"
+  ],
+  "TURBINA_VAPOR": [
+    "HOLGURA","INCREMENTO EN ALTA FRECUECNCIA","DESBALANCE","FUGA DE LUBRICANTE","SOLTURA MECÁNICA",
+    "EXCENTRICIDAD","FUGA DE VAPOR","DEGRADACIÓN DE LUBRICANTE","CONTAMINACIÓN DE LUBRICANTE"
+  ],
+  "VENTILADOR": [
+    "CHUMACERAS","FALLA EN RODAMIENTOS","CONTAMINACIÓN DE LUBRICANTE","FUGA DE LUBRICANTE",
+    "SOBRECALENTAMIENTO","HOLGURA","SOLTURA MECÁNICA","DESBALANCE","EXCENTRICIDAD",
+    "FALTA DE LUBRICANTE","SOBRE LUBRICADO","FALLA EN RODAMIENTO ANTIGIRO","ROZAMIENTO ÁLABES-FAN RING","IMPACTOS"
+  ],
+  "VIBROSWITCH": ["FALSO CONTACTO","FALLA EN LECTURA","SOLTURA MECÁNICA","DAÑO SEVERO","CORROSIÓN"]
+};
+
+// Muestra real de la hoja "Activos" (se amplía a los 1,174 activos al importar tu Excel)
+let CATALOGO_ACTIVOS = [
+  { tag: "01P10A", denominacion: "PRODUC D REFL DIESEL", unidad: "1", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "01P10B", denominacion: "PRODUC D REFL DIESEL", unidad: "1", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "01P2A", denominacion: "FOND D TORRE PRE FLASH", unidad: "1", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "01P2B", denominacion: "FOND D TORRE PRE FLASH", unidad: "1", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "01P2C", denominacion: "FOND D TORRE PRE FLASH", unidad: "1", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "01P3A", denominacion: "CARGA A ESTABILIZADORA", unidad: "1", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P1A", denominacion: "FONDOS DE VACÍO UDV-II", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P1B", denominacion: "FONDOS DE VACÍO UDV-II", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P2A", denominacion: "GAS OIL PESADO VACÍO", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P2B", denominacion: "GAS OIL PESADO VACÍO", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P3A", denominacion: "REFLUJO CIRCULANTE UDV-II", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P3B", denominacion: "REFLUJO CIRCULANTE UDV-II", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P4A", denominacion: "GAS OIL LIVIANO VACÍO", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P4B", denominacion: "GAS OIL LIVIANO VACÍO", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04P13", denominacion: "CONDENSADO UDV-II", unidad: "4", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "04G1B", denominacion: "COMPRESOR GAS UDV-II", unidad: "4", area: "Destilación", clase: "COMPRESOR ROTATIVO" },
+  { tag: "19G1B", denominacion: "COMPRESOR MEROX UVB", unidad: "19", area: "Destilación", clase: "COMPRESOR RECIPROCANTE" },
+  { tag: "59K01-P01", denominacion: "BOMBA AMINAS III", unidad: "59", area: "Destilación", clase: "BOMBA CENTRIFUGA" },
+  { tag: "21P1A", denominacion: "CARGA FRESCA FCC", unidad: "21", area: "Conversión", clase: "BOMBA CENTRIFUGA" },
+  { tag: "22P4A", denominacion: "REFLUJO ESTABILIZADORA UF/PT", unidad: "22", area: "Conversión", clase: "BOMBA CENTRIFUGA" },
+  { tag: "26P2A", denominacion: "ALIMENTACIÓN HDS", unidad: "26", area: "Conversión", clase: "BOMBA CENTRIFUGA" },
+  { tag: "31K1P.A", denominacion: "AGITADOR TANQUE CRUDO", unidad: "31", area: "T&T/C.I.", clase: "AGITADOR" },
+  { tag: "31K1R.A", denominacion: "AGITADOR TANQUE CRUDO R", unidad: "31", area: "T&T/C.I.", clase: "AGITADOR" },
+  { tag: "31K203", denominacion: "AGITADOR TANQUE 203", unidad: "31", area: "T&T/C.I.", clase: "AGITADOR" },
+  { tag: "31K213A", denominacion: "AGITADOR TANQUE 213", unidad: "31", area: "T&T/C.I.", clase: "AGITADOR" },
+  { tag: "36P5A", denominacion: "BOMBA DESPACHO DIESEL", unidad: "36", area: "OPE DESP", clase: "BOMBA CENTRIFUGA" },
+  { tag: "40G1A", denominacion: "SOPLADOR TRAT. BIOLÓGICO A", unidad: "40", area: "Energía", clase: "SOPLANTE" },
+  { tag: "40G1B", denominacion: "SOPLADOR TRAT. BIOLÓGICO B", unidad: "40", area: "Energía", clase: "SOPLANTE" },
+  { tag: "44P201", denominacion: "BOMBA AGUA CRUDA 201", unidad: "44", area: "Energía", clase: "BOMBA VERTICAL C/BARRIL" },
+  { tag: "52G1", denominacion: "COMPRESOR SODAS GASTADAS", unidad: "52", area: "Energía", clase: "COMPRESOR RECIPROCANTE" },
+  { tag: "95V1", denominacion: "EXTRACTOR LABORATORIO", unidad: "95", area: "Laboratorio", clase: "VENTILADOR AEROREFRIGERANTE" }
+];
+
+// Registros iniciales basados en la hoja "Reporte" real
+const INITIAL_RECORDS = [
+  { id: 1, item: 1, anio: 2026, semana: "09", tag: "04P3A", programado: "SI", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "ALERTA", componente: "INSTRUMENTACIÓN", modoFalla: "MANÓMETRO DAÑADO", comentario: "Motor: 0,86mm/s LL 0,53gE LC Tmax 47°C LC. Bomba: 2,00mm/s LC 3,25gE LC Tmax 62°C LL. Presión descarga 9Kgf/cm². Manómetro de flushing inoperativo. Nivel termosifón 20%.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 2, item: 2, anio: 2026, semana: "09", tag: "52G1", programado: "NO", unidad: "52", ubicacion: "Sodas Gastadas", area: "Energía", verificador: "3", fechaProg: "2026-12-12", fechaEjec: "2026-12-12", condicion: "ALERTA", componente: "COMPRESOR_RECIPROCANTE", modoFalla: "SOBRECALENTAMIENTO EN V. DESCARGA", comentario: "VER: REPORTE AV 52G1 12.12.26. Incremento térmico en válvula de descarga etapa 2.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 3, item: 3, anio: 2026, semana: "09", tag: "04P3B", programado: "SI", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "NO MONITOREADO", componente: "", modoFalla: "", comentario: "Equipo en stand-by operativo.", motivo: "POR PRODUCCIÓN", condMonitoreo: "NO MONITOREADO", mes: "Diciembre-2026" },
+  { id: 4, item: 4, anio: 2026, semana: "09", tag: "04P4B", programado: "SI", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "ALERTA", componente: "SELLO_MECÁNICO", modoFalla: "FUGA DE ACEITE FLUIDO BARRERA", comentario: "Motor: 4,42mm/s LC 0,99gE LC Tmax 62°C. Bomba: 3,94mm/s LC 4,77gE LC Tmax 63°C. Presión termosifón lado acople 0Kgf/cm².", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 5, item: 5, anio: 2026, semana: "09", tag: "04G1B", programado: "SI", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "ALERTA", componente: "MOTOR_ELÉCTRICO", modoFalla: "SOLTURA MECÁNICA", comentario: "Motor: 1,16mm/s LC 1,03gE LC Tmax 41°C. Chumaceras: 1,69mm/s LL 5,41gE LL Tmax 45°C. Armónicos de velocidad de giro asociados a soltura mecánica.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 6, item: 6, anio: 2026, semana: "09", tag: "04P1A", programado: "NO", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "ALARMA", componente: "BOMBA_CENTRÍFUGA", modoFalla: "FALLA EN SELLO MECÁNICO", comentario: "Motor: 4,67mm/s LC 2,15gE LL. Bomba: 7,40mm/s LL 7,92gE LC Tmax 54°C. Sellos mecánicos y bastidor contaminados de producto.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 7, item: 7, anio: 2026, semana: "09", tag: "04P2A", programado: "NO", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "TOLERABLE", componente: "", modoFalla: "", comentario: "Motor: 2,04mm/s LL 3,20gE LC Tmax 42°C. Bomba: 2,22mm/s LC 1,60gE LL Tmax 59°C. Presión descarga 13Kgf/cm². Valores estables.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 8, item: 8, anio: 2026, semana: "09", tag: "04P13", programado: "SI", unidad: "4", ubicacion: "Destilación al vacío II (UDV-II)", area: "Destilación", verificador: "1", fechaProg: "2026-12-09", fechaEjec: "2026-12-12", condicion: "NORMAL", componente: "", modoFalla: "", comentario: "Motor: 0,43mm/s LL 0,34gE LL Tmax 49°C. Bomba: 0,61mm/s LL 0,35gE LL Tmax 39°C. Presión descarga 3,50Kgf/cm².", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 9, item: 9, anio: 2026, semana: "09", tag: "31K1R.A", programado: "SI", unidad: "31", ubicacion: "Almacenamiento de Crudo / Centros de Bombeo", area: "T&T/C.I.", verificador: "3", fechaProg: "2026-12-10", fechaEjec: "2026-12-11", condicion: "ALERTA", componente: "MOTOR_ELÉCTRICO", modoFalla: "SOLTURA MECÁNICA", comentario: "Vibración 4,8mm/s horizontal en apoyo lado acople. Revisar pernos de anclaje.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 10, item: 10, anio: 2026, semana: "09", tag: "31K213A", programado: "SI", unidad: "31", ubicacion: "Almacenamiento de Crudo / Centros de Bombeo", area: "T&T/C.I.", verificador: "3", fechaProg: "2026-12-10", fechaEjec: "2026-12-11", condicion: "ALARMA", componente: "CAJA_REDUCTORA", modoFalla: "FALLA EN RODAMIENTOS", comentario: "Envolvente 14,2gE en eje de salida de caja reductora, Tmax 74°C. Programar intervención.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 11, item: 11, anio: 2026, semana: "09", tag: "40G1A", programado: "SI", unidad: "40", ubicacion: "Tratamiento Biológico", area: "Energía", verificador: "3", fechaProg: "2026-12-10", fechaEjec: "2026-12-11", condicion: "ALERTA", componente: "SOPLADOR", modoFalla: "SOBRECALENTAMIENTO", comentario: "Temperatura carcasa 82°C, vibración 3,9mm/s LC. Verificar nivel de aceite y filtro de admisión.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 12, item: 12, anio: 2026, semana: "09", tag: "40G1B", programado: "SI", unidad: "40", ubicacion: "Tratamiento Biológico", area: "Energía", verificador: "3", fechaProg: "2026-12-10", fechaEjec: "2026-12-11", condicion: "ALERTA", componente: "SOPLADOR", modoFalla: "SOBRECALENTAMIENTO", comentario: "Temperatura 79°C en lado acople, vibración 3,5mm/s.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 13, item: 13, anio: 2026, semana: "09", tag: "44P201", programado: "SI", unidad: "44", ubicacion: "Agua Cruda", area: "Energía", verificador: "2", fechaProg: "2026-12-08", fechaEjec: "2026-12-10", condicion: "ALARMA", componente: "CAJA_REDUCTORA", modoFalla: "DESGASTE DE ENGRANAJES", comentario: "Picos en frecuencia de engrane GMF con bandas laterales. 8,9mm/s LC.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Diciembre-2026" },
+  { id: 14, item: 14, anio: 2026, semana: "08", tag: "22P4A", programado: "SI", unidad: "22", ubicacion: "Reformado Catalítico (UF/PT)", area: "Conversión", verificador: "2", fechaProg: "2026-11-18", fechaEjec: "2026-11-19", condicion: "ALERTA", componente: "ACOPLAMIENTO", modoFalla: "DESALINEAMIENTO DE EJES", comentario: "Componente axial 2X predominante (4,1mm/s). Se recomienda alineamiento láser.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Noviembre-2026" },
+  { id: 15, item: 15, anio: 2026, semana: "08", tag: "21P1A", programado: "SI", unidad: "21", ubicacion: "Craqueo Catalítico (FCC)", area: "Conversión", verificador: "2", fechaProg: "2026-11-18", fechaEjec: "2026-11-19", condicion: "NORMAL", componente: "", modoFalla: "", comentario: "E/S sin observaciones. Motor 0,95mm/s, Bomba 1,10mm/s, Tmax 48°C.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Noviembre-2026" },
+  { id: 16, item: 16, anio: 2026, semana: "08", tag: "26P2A", programado: "SI", unidad: "26", ubicacion: "Destilados Medios (HDS)", area: "Conversión", verificador: "2", fechaProg: "2026-11-18", fechaEjec: "2026-11-19", condicion: "NO MONITOREADO", componente: "", modoFalla: "", comentario: "En intervención mecánica mayor.", motivo: "POR MANTENIMIENTO", condMonitoreo: "NO MONITOREADO", mes: "Noviembre-2026" },
+  { id: 17, item: 17, anio: 2026, semana: "07", tag: "36P5A", programado: "SI", unidad: "36", ubicacion: "Operaciones de despacho", area: "OPE DESP", verificador: "1", fechaProg: "2026-10-14", fechaEjec: "2026-10-15", condicion: "TOLERABLE", componente: "BOMBA_CENTRÍFUGA", modoFalla: "CAVITACIÓN", comentario: "Ruido intermitente en succión por bajo nivel en tanque de despacho. 2,9mm/s.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Octubre-2026" },
+  { id: 18, item: 18, anio: 2026, semana: "07", tag: "95V1", programado: "SI", unidad: "95", ubicacion: "Laboratorio", area: "Laboratorio", verificador: "3", fechaProg: "2026-10-14", fechaEjec: "2026-10-15", condicion: "NORMAL", componente: "", modoFalla: "", comentario: "Operación normal. 0,72mm/s, Tmax 34°C.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Octubre-2026" },
+  { id: 19, item: 19, anio: 2026, semana: "07", tag: "01P2C", programado: "SI", unidad: "1", ubicacion: "Destilación primaria I (UDP-I)", area: "Destilación", verificador: "1", fechaProg: "2026-10-14", fechaEjec: "2026-10-15", condicion: "ALERTA", componente: "BOMBA_CENTRÍFUGA", modoFalla: "FUGA DE ACEITE-RETEN", comentario: "Mínima filtración de aceite por lado L/C. Bomba: 6,0mm/s L/C, envolvente 6,1gE.", motivo: "", condMonitoreo: "MONITOREADO", mes: "Octubre-2026" },
+  { id: 20, item: 20, anio: 2026, semana: "07", tag: "01P10B", programado: "SI", unidad: "1", ubicacion: "Destilación primaria I (UDP-I)", area: "Destilación", verificador: "1", fechaProg: "2026-10-14", fechaEjec: "2026-10-15", condicion: "NO MONITOREADO", componente: "", modoFalla: "", comentario: "Zona acordonada por trabajos en altura.", motivo: "POR SEGURIDAD", condMonitoreo: "NO MONITOREADO", mes: "Octubre-2026" }
+];
+
+/* ============================================================================
+   2. ESTADO GLOBAL Y PERSISTENCIA
+============================================================================ */
+const STORAGE_KEY = "refineria_pdm_records_v2";
+let records = [];
+let filteredRecords = [];
+let currentPage = 1;
+const PAGE_SIZE = 25;
+let charts = {};
+
+function normalizeArea(area) {
+  if (!area) return "";
+  const a = String(area).trim();
+  if (a === "T&T" || a === "C.I." || a === "T&T/C.I.") return "T&T/C.I.";
+  return a;
+}
+
+function normalizeCondicion(c) {
+  if (!c) return "NO MONITOREADO";
+  const u = String(c).trim().toUpperCase();
+  if (["NORMAL", "TOLERABLE", "ALERTA", "ALARMA", "NO MONITOREADO"].includes(u)) return u;
+  return "NO MONITOREADO";
+}
+
+function padWeek(w) {
+  const n = parseInt(w, 10);
+  if (isNaN(n) || n < 1) return "01";
+  if (n > 12) return String(n).padStart(2, "0");
+  return String(n).padStart(2, "0");
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    records = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(INITIAL_RECORDS));
+  } catch (e) {
+    records = JSON.parse(JSON.stringify(INITIAL_RECORDS));
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (e) {
+    showToast("⚠️ Dataset muy grande para localStorage; se mantiene en memoria para esta sesión.");
+  }
+}
+
+/* ============================================================================
+   3. INICIALIZACIÓN DE CATÁLOGOS Y UI
+============================================================================ */
+function initCatalogsUI() {
+  // Datalist de TAGs
+  const dl = document.getElementById("tagsDatalist");
+  dl.innerHTML = CATALOGO_ACTIVOS.map(a =>
+    `<option value="${a.tag}">${a.denominacion} (Und ${a.unidad} - ${a.area})</option>`
+  ).join("");
+
+  // Select de Unidades en formulario y filtro
+  const fUnidad = document.getElementById("fUnidad");
+  const inUnidad = document.getElementById("inUnidad");
+  const uniqueUnits = [...new Map(CATALOGO_DISTRIBUCION.map(d => [d.unidad, d])).values()]
+    .sort((a, b) => Number(a.unidad) - Number(b.unidad));
+
+  fUnidad.innerHTML = `<option value="">Todas</option>` +
+    uniqueUnits.map(u => `<option value="${u.unidad}">Und ${u.unidad} - ${u.planta}</option>`).join("");
+
+  inUnidad.innerHTML = `<option value="">Seleccione Unidad...</option>` +
+    uniqueUnits.map(u => `<option value="${u.unidad}">Und ${u.unidad} - ${u.planta}</option>`).join("");
+
+  // Select de Componentes
+  const inComp = document.getElementById("inComponente");
+  inComp.innerHTML = `<option value="">-- Ninguno / Seleccione --</option>` +
+    Object.keys(CATALOGO_MODOS_FALLA).sort().map(c => `<option value="${c}">${c}</option>`).join("");
+}
+
+function refreshDynamicFilterOptions() {
+  const anios = [...new Set(records.map(r => r.anio).filter(Boolean))].sort((a,b) => b - a);
+  const fAnio = document.getElementById("fAnio");
+  const curAnio = fAnio.value;
+  fAnio.innerHTML = `<option value="">Todos</option>` + anios.map(a => `<option value="${a}">${a}</option>`).join("");
+  if (anios.includes(Number(curAnio))) fAnio.value = curAnio;
+
+  const meses = [...new Set(records.map(r => r.mes).filter(Boolean))];
+  ["fMes", "kpiMes"].forEach(id => {
+    const el = document.getElementById(id);
+    const cur = el.value;
+    el.innerHTML = `<option value="">Todos los Meses</option>` + meses.map(m => `<option value="${m}">${m}</option>`).join("");
+    if (meses.includes(cur)) el.value = cur;
+  });
+
+  document.getElementById("badgeTotalRows").textContent = records.length;
+  document.getElementById("statusSubtitle").textContent =
+    `Informe Diario de Ruta • ${records.length.toLocaleString()} registros • ${CATALOGO_ACTIVOS.length.toLocaleString()} activos en catálogo`;
+}
+
+/* ============================================================================
+   4. FILTROS Y ACTUALIZACIÓN GLOBAL
+============================================================================ */
+function applyFilters() {
+  const fAnio = document.getElementById("fAnio").value;
+  const fMes = document.getElementById("fMes").value;
+  const fSemana = document.getElementById("fSemana").value;
+  const fFecha = document.getElementById("fFecha").value;
+  const fArea = document.getElementById("fArea").value;
+  const fUnidad = document.getElementById("fUnidad").value;
+  const fVerificador = document.getElementById("fVerificador").value;
+  const fProgramado = document.getElementById("fProgramado").value;
+
+  filteredRecords = records.filter(r => {
+    if (fAnio && String(r.anio) !== fAnio) return false;
+    if (fMes && r.mes !== fMes) return false;
+    if (fSemana && padWeek(r.semana) !== fSemana) return false;
+    if (fFecha && r.fechaEjec !== fFecha) return false;
+    if (fArea && normalizeArea(r.area) !== fArea) return false;
+    if (fUnidad && String(r.unidad) !== fUnidad) return false;
+    if (fVerificador && String(r.verificador) !== fVerificador) return false;
+    if (fProgramado && String(r.programado).trim().toUpperCase() !== fProgramado) return false;
+    return true;
+  });
+
+  currentPage = 1;
+  renderExecutiveKPIs();
+  renderAllCharts();
+  renderTable();
+}
+
+function clearGlobalFilters() {
+  ["fAnio","fMes","fSemana","fFecha","fArea","fUnidad","fVerificador","fProgramado"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  applyFilters();
+}
+
+/* ============================================================================
+   5. KPIs EJECUTIVOS (BARRAS SEGMENTADAS)
+============================================================================ */
+function renderExecutiveKPIs() {
+  const prog = document.getElementById("kpiProgramado").value;
+  const mes = document.getElementById("kpiMes").value;
+
+  const data = filteredRecords.filter(r => {
+    if (prog && String(r.programado).trim().toUpperCase() !== prog) return false;
+    if (mes && r.mes !== mes) return false;
+    return true;
+  });
+
+  const total = data.length;
+  const mon = data.filter(r => r.condMonitoreo === "MONITOREADO").length;
+  const noMon = total - mon;
+  const pMon = total ? ((mon / total) * 100) : 0;
+  const pNoMon = total ? ((noMon / total) * 100) : 0;
+
+  const cNorm = data.filter(r => r.condicion === "NORMAL").length;
+  const cTol = data.filter(r => r.condicion === "TOLERABLE").length;
+  const cAle = data.filter(r => r.condicion === "ALERTA").length;
+  const cAla = data.filter(r => r.condicion === "ALARMA").length;
+  const baseCond = cNorm + cTol + cAle + cAla;
+
+  const pNorm = baseCond ? (cNorm / baseCond) * 100 : 0;
+  const pTol  = baseCond ? (cTol / baseCond) * 100 : 0;
+  const pAle  = baseCond ? (cAle / baseCond) * 100 : 0;
+  const pAla  = baseCond ? (cAla / baseCond) * 100 : 0;
+
+  // Tarjetas numéricas
+  document.getElementById("kpiCardsRow").innerHTML = `
+    <div class="kpi-stat"><div class="val">${total.toLocaleString()}</div><div class="lbl">Total Evaluados</div></div>
+    <div class="kpi-stat"><div class="val" style="color:var(--c-mon-bar)">${pMon.toFixed(1)}%</div><div class="lbl">Monitoreados (${mon})</div></div>
+    <div class="kpi-stat"><div class="val" style="color:var(--c-normal-txt)">${pNorm.toFixed(1)}%</div><div class="lbl">Normal (${cNorm})</div></div>
+    <div class="kpi-stat"><div class="val" style="color:var(--c-tolerable-bar)">${pTol.toFixed(1)}%</div><div class="lbl">Tolerable (${cTol})</div></div>
+    <div class="kpi-stat"><div class="val" style="color:#b45309">${pAle.toFixed(1)}%</div><div class="lbl">Alerta (${cAle})</div></div>
+    <div class="kpi-stat"><div class="val" style="color:var(--c-alarma-bar)">${pAla.toFixed(1)}%</div><div class="lbl">Alarma (${cAla})</div></div>
+  `;
+
+  document.getElementById("kpiMonTotalLbl").textContent = `${total.toLocaleString()} registros`;
+  document.getElementById("kpiCondTotalLbl").textContent = `${baseCond.toLocaleString()} monitoreados`;
+
+  // Barra segmentada 1
+  document.getElementById("barMonitoreo").innerHTML = total ? `
+    <div class="seg" style="width:${pMon}%; background:var(--c-mon-bar); color:#fff;">${pMon >= 8 ? pMon.toFixed(1) + '%' : ''}</div>
+    <div class="seg" style="width:${pNoMon}%; background:var(--c-nomon-bar); color:#fff;">${pNoMon >= 8 ? pNoMon.toFixed(1) + '%' : ''}</div>
+  ` : `<div class="seg" style="width:100%; color:var(--muted);">Sin datos</div>`;
+
+  document.getElementById("legendMonitoreo").innerHTML = `
+    <span><i class="dot" style="background:var(--c-mon-bar)"></i> Monitoreado: ${pMon.toFixed(1)}% (${mon})</span>
+    <span><i class="dot" style="background:var(--c-nomon-bar)"></i> No Monitoreado: ${pNoMon.toFixed(1)}% (${noMon})</span>
+  `;
+
+  // Barra segmentada 2
+  document.getElementById("barCondiciones").innerHTML = baseCond ? `
+    <div class="seg" style="width:${pNorm}%; background:var(--c-normal-bar); color:var(--c-normal-txt);">${pNorm >= 7 ? pNorm.toFixed(1) + '%' : ''}</div>
+    <div class="seg" style="width:${pTol}%; background:var(--c-tolerable-bar); color:#fff;">${pTol >= 7 ? pTol.toFixed(1) + '%' : ''}</div>
+    <div class="seg" style="width:${pAle}%; background:var(--c-alerta-bar); color:#422006;">${pAle >= 7 ? pAle.toFixed(1) + '%' : ''}</div>
+    <div class="seg" style="width:${pAla}%; background:var(--c-alarma-bar); color:#fff;">${pAla >= 7 ? pAla.toFixed(1) + '%' : ''}</div>
+  ` : `<div class="seg" style="width:100%; color:var(--muted);">Sin equipos monitoreados</div>`;
+
+  document.getElementById("legendCondiciones").innerHTML = `
+    <span><i class="dot" style="background:var(--c-normal-bar)"></i> Normal: ${pNorm.toFixed(1)}% (${cNorm})</span>
+    <span><i class="dot" style="background:var(--c-tolerable-bar)"></i> Tolerable: ${pTol.toFixed(1)}% (${cTol})</span>
+    <span><i class="dot" style="background:var(--c-alerta-bar)"></i> Alerta: ${pAle.toFixed(1)}% (${cAle})</span>
+    <span><i class="dot" style="background:var(--c-alarma-bar)"></i> Alarma: ${pAla.toFixed(1)}% (${cAla})</span>
+  `;
+}
+
+/* ============================================================================
+   6. GRÁFICOS INTERACTIVOS (Chart.js)
+============================================================================ */
+Chart.register(ChartDataLabels);
+
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+}
+
+function renderAllCharts() {
+  renderCondAreaChart();
+  renderCumplUnidadChart();
+  renderCumplMesChart();
+  renderParetoChart();
+}
+
+// 6.1 Condiciones (%) por Área
+function renderCondAreaChart() {
+  destroyChart("condArea");
+  const areas = ["Destilación", "Conversión", "T&T/C.I.", "OPE DESP", "Energía", "Laboratorio"];
+  const conds = ["NORMAL", "TOLERABLE", "ALERTA", "ALARMA"];
+  const colors = { NORMAL: "#86efac", TOLERABLE: "#16a34a", ALERTA: "#facc15", ALARMA: "#dc2626" };
+
+  const datasets = conds.map(cond => ({
+    label: cond,
+    backgroundColor: colors[cond],
+    borderRadius: 4,
+    data: areas.map(area => {
+      const subset = filteredRecords.filter(r => normalizeArea(r.area) === area && r.condMonitoreo === "MONITOREADO");
+      if (!subset.length) return 0;
+      const count = subset.filter(r => r.condicion === cond).length;
+      return Number(((count / subset.length) * 100).toFixed(1));
+    })
+  }));
+
+  charts.condArea = new Chart(document.getElementById("chartCondArea"), {
+    type: "bar",
+    data: { labels: areas, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        datalabels: {
+          anchor: "end", align: "top", font: { size: 10, weight: "bold" },
+          formatter: v => v > 0 ? v + "%" : ""
+        }
+      },
+      scales: { y: { beginAtZero: true, max: 110, ticks: { callback: v => v + "%" } } }
+    }
+  });
+}
+
+// 6.2 Cumplimiento por Unidad (%)
+function renderCumplUnidadChart() {
+  destroyChart("cumplUnidad");
+  const map = {};
+  filteredRecords.forEach(r => {
+    const u = "Und " + r.unidad;
+    if (!map[u]) map[u] = { mon: 0, noMon: 0 };
+    if (r.condMonitoreo === "MONITOREADO") map[u].mon++; else map[u].noMon++;
+  });
+  const labels = Object.keys(map).sort((a,b) => (map[b].mon+map[b].noMon) - (map[a].mon+map[a].noMon)).slice(0, 14);
+  const monPct = labels.map(u => Number(((map[u].mon / (map[u].mon + map[u].noMon)) * 100).toFixed(1)));
+  const noMonPct = labels.map(u => Number(((map[u].noMon / (map[u].mon + map[u].noMon)) * 100).toFixed(1)));
+
+  charts.cumplUnidad = new Chart(document.getElementById("chartCumplUnidad"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "% Monitoreado", data: monPct, backgroundColor: "#0284c7", borderRadius: 4 },
+        { label: "% No Monitoreado", data: noMonPct, backgroundColor: "#94a3b8", borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        datalabels: { color: "#fff", font: { size: 10, weight: "bold" }, formatter: v => v >= 10 ? v + "%" : "" }
+      },
+      scales: {
+        x: { stacked: true },
+        y: { stacked: true, max: 100, ticks: { callback: v => v + "%" } }
+      }
+    }
+  });
+}
+
+// 6.3 Cumplimiento por Mes (%)
+function renderCumplMesChart() {
+  destroyChart("cumplMes");
+  const map = {};
+  filteredRecords.forEach(r => {
+    const m = r.mes || "Sin Mes";
+    if (!map[m]) map[m] = { mon: 0, noMon: 0 };
+    if (r.condMonitoreo === "MONITOREADO") map[m].mon++; else map[m].noMon++;
+  });
+  const labels = Object.keys(map);
+  const monPct = labels.map(m => Number(((map[m].mon / (map[m].mon + map[m].noMon)) * 100).toFixed(1)));
+  const noMonPct = labels.map(m => Number(((map[m].noMon / (map[m].mon + map[m].noMon)) * 100).toFixed(1)));
+
+  charts.cumplMes = new Chart(document.getElementById("chartCumplMes"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "% Monitoreado", data: monPct, backgroundColor: "#0284c7", borderRadius: 4 },
+        { label: "% No Monitoreado", data: noMonPct, backgroundColor: "#94a3b8", borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        datalabels: { anchor: "end", align: "top", font: { size: 10, weight: "bold" }, formatter: v => v > 0 ? v + "%" : "" }
+      },
+      scales: { y: { beginAtZero: true, max: 112, ticks: { callback: v => v + "%" } } }
+    }
+  });
+}
+
+// 6.4 Pareto de Modos de Falla por Área
+function renderParetoChart() {
+  destroyChart("pareto");
+  const selArea = document.getElementById("paretoAreaFilter").value;
+  const counts = {};
+  filteredRecords.forEach(r => {
+    if (selArea && normalizeArea(r.area) !== selArea) return;
+    const mf = (r.modoFalla || "").trim();
+    if (!mf) return;
+    counts[mf] = (counts[mf] || 0) + 1;
+  });
+
+  const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]).slice(0, 10);
+  const labels = sorted.map(e => e[0]);
+  const freqs = sorted.map(e => e[1]);
+  const totalF = freqs.reduce((a,b) => a + b, 0);
+  let acc = 0;
+  const cumPct = freqs.map(v => {
+    acc += v;
+    return totalF ? Number(((acc / totalF) * 100).toFixed(1)) : 0;
+  });
+
+  charts.pareto = new Chart(document.getElementById("chartPareto"), {
+    data: {
+      labels: labels.length ? labels : ["Sin modos de falla registrados"],
+      datasets: [
+        {
+          type: "bar", label: "Frecuencia", data: freqs.length ? freqs : [0],
+          backgroundColor: "#1b3a54", borderRadius: 4, yAxisID: "y"
+        },
+        {
+          type: "line", label: "% Acumulado", data: cumPct.length ? cumPct : [0],
+          borderColor: "#dc2626", backgroundColor: "#dc2626", tension: 0.25, yAxisID: "y1"
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        datalabels: {
+          font: { size: 9, weight: "bold" },
+          formatter: (v, ctx) => ctx.dataset.type === "line" ? (v > 0 ? v + "%" : "") : (v > 0 ? v : "")
+        }
+      },
+      scales: {
+        y: { beginAtZero: true, position: "left", title: { display: true, text: "Eventos" } },
+        y1: { beginAtZero: true, max: 105, position: "right", grid: { drawOnChartArea: false }, ticks: { callback: v => v + "%" } }
+      }
+    }
+  });
+}
+
+/* ============================================================================
+   7. FORMULARIO DE INGRESO / EDICIÓN CON AUTOCOMPLETADO Y CASCADA
+============================================================================ */
+function onTagChange() {
+  const tagVal = document.getElementById("inTag").value.trim().toUpperCase();
+  const activo = CATALOGO_ACTIVOS.find(a => a.tag.toUpperCase() === tagVal);
+  if (activo) {
+    document.getElementById("inDenominacion").value = activo.denominacion || "";
+    document.getElementById("inClase").value = activo.clase || "";
+    document.getElementById("inUnidad").value = String(activo.unidad);
+    document.getElementById("inArea").value = normalizeArea(activo.area);
+    const dist = CATALOGO_DISTRIBUCION.find(d => String(d.unidad) === String(activo.unidad));
+    if (dist) {
+      document.getElementById("inUbicacion").value = dist.planta;
+      document.getElementById("inVerificador").value = dist.verificador;
+    }
+  }
+}
+
+function onUnidadManualChange() {
+  const und = document.getElementById("inUnidad").value;
+  const dist = CATALOGO_DISTRIBUCION.find(d => d.unidad === und);
+  if (dist) {
+    document.getElementById("inUbicacion").value = dist.planta;
+    document.getElementById("inArea").value = normalizeArea(dist.area);
+    document.getElementById("inVerificador").value = dist.verificador;
+  }
+}
+
+function onCondicionChange() {
+  const cond = document.getElementById("inCondicion").value;
+  const isNoMon = cond === "NO MONITOREADO";
+  document.getElementById("inCondMonitoreo").value = isNoMon ? "NO MONITOREADO" : "MONITOREADO";
+  const wrapper = document.getElementById("motivoWrapper");
+  const inMotivo = document.getElementById("inMotivo");
+  if (isNoMon) {
+    wrapper.classList.add("show");
+    inMotivo.required = true;
+  } else {
+    wrapper.classList.remove("show");
+    inMotivo.required = false;
+    inMotivo.value = "";
+  }
+}
+
+function onComponenteChange(selectedMode = "") {
+  const comp = document.getElementById("inComponente").value;
+  const sel = document.getElementById("inModoFalla");
+  if (!comp || !CATALOGO_MODOS_FALLA[comp]) {
+    sel.innerHTML = `<option value="">-- Seleccione primero un Componente --</option>`;
+    return;
+  }
+  const modes = CATALOGO_MODOS_FALLA[comp];
+  sel.innerHTML = `<option value="">-- Seleccione Modo de Falla (${modes.length}) --</option>` +
+    modes.map(m => `<option value="${m}">${m}</option>`).join("");
+  if (selectedMode) sel.value = selectedMode;
+}
+
+function syncMesInspeccionado() {
+  const val = document.getElementById("inFechaEjec").value;
+  if (!val) return;
+  const [y, m] = val.split("-");
+  const meses = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
+  document.getElementById("inMes").value = `${meses[parseInt(m, 10) - 1]}-${y}`;
+  document.getElementById("inAnio").value = y;
+}
+
+function resetForm() {
+  document.getElementById("monitoreoForm").reset();
+  document.getElementById("editId").value = "";
+  document.getElementById("formTitle").textContent = "Registrar Nuevo Monitoreo Diario de Ruta";
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById("inFechaProg").value = today;
+  document.getElementById("inFechaEjec").value = today;
+  syncMesInspeccionado();
+  onCondicionChange();
+  onComponenteChange();
+}
+
+function saveRecord(e) {
+  e.preventDefault();
+  const editId = document.getElementById("editId").value;
+  const cond = document.getElementById("inCondicion").value;
+  const motivo = document.getElementById("inMotivo").value;
+  if (cond === "NO MONITOREADO" && !motivo) {
+    showToast("⚠️ Seleccione el motivo de NO MONITOREADO.");
+    return;
+  }
+
+  const obj = {
+    id: editId ? Number(editId) : Date.now(),
+    item: editId ? (records.find(r => r.id === Number(editId))?.item || records.length + 1) : (records.length + 1),
+    anio: Number(document.getElementById("inAnio").value),
+    semana: document.getElementById("inSemana").value,
+    tag: document.getElementById("inTag").value.trim().toUpperCase(),
+    programado: document.getElementById("inProgramado").value,
+    unidad: document.getElementById("inUnidad").value,
+    ubicacion: document.getElementById("inUbicacion").value.trim(),
+    area: document.getElementById("inArea").value,
+    verificador: document.getElementById("inVerificador").value,
+    fechaProg: document.getElementById("inFechaProg").value,
+    fechaEjec: document.getElementById("inFechaEjec").value,
+    condicion: cond,
+    componente: cond === "NO MONITOREADO" ? "" : document.getElementById("inComponente").value,
+    modoFalla: cond === "NO MONITOREADO" ? "" : document.getElementById("inModoFalla").value,
+    comentario: document.getElementById("inComentario").value.trim(),
+    motivo: cond === "NO MONITOREADO" ? motivo : "",
+    condMonitoreo: cond === "NO MONITOREADO" ? "NO MONITOREADO" : "MONITOREADO",
+    mes: document.getElementById("inMes").value.trim()
+  };
+
+  if (editId) {
+    const idx = records.findIndex(r => r.id === Number(editId));
+    if (idx >= 0) records[idx] = obj;
+    showToast("✅ Registro actualizado correctamente.");
+  } else {
+    records.unshift(obj);
+    showToast("✅ Nuevo monitoreo guardado en ruta.");
+  }
+
+  saveState();
+  refreshDynamicFilterOptions();
+  applyFilters();
+  resetForm();
+  openTab("tab-tabla");
+}
+
+function editRecord(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  openTab("tab-registro");
+  document.getElementById("editId").value = r.id;
+  document.getElementById("formTitle").textContent = `Editando Registro #${r.item} — TAG ${r.tag}`;
+  document.getElementById("inTag").value = r.tag;
+  onTagChange();
+  document.getElementById("inUnidad").value = String(r.unidad);
+  document.getElementById("inUbicacion").value = r.ubicacion;
+  document.getElementById("inArea").value = normalizeArea(r.area);
+  document.getElementById("inVerificador").value = String(r.verificador);
+  document.getElementById("inProgramado").value = r.programado;
+  document.getElementById("inAnio").value = r.anio;
+  document.getElementById("inSemana").value = padWeek(r.semana);
+  document.getElementById("inFechaProg").value = r.fechaProg;
+  document.getElementById("inFechaEjec").value = r.fechaEjec;
+  document.getElementById("inMes").value = r.mes;
+  document.getElementById("inCondicion").value = r.condicion;
+  onCondicionChange();
+  document.getElementById("inMotivo").value = r.motivo || "";
+  document.getElementById("inComponente").value = r.componente || "";
+  onComponenteChange(r.modoFalla || "");
+  document.getElementById("inComentario").value = r.comentario || "";
+}
+
+function deleteRecord(id) {
+  if (!confirm("¿Eliminar este registro de monitoreo?")) return;
+  records = records.filter(r => r.id !== id);
+  saveState();
+  refreshDynamicFilterOptions();
+  applyFilters();
+  showToast("🗑️ Registro eliminado.");
+}
+
+function resetDemoData() {
+  if (!confirm("¿Restaurar los datos iniciales de ejemplo? Se reemplazarán los cambios actuales.")) return;
+  records = JSON.parse(JSON.stringify(INITIAL_RECORDS));
+  saveState();
+  refreshDynamicFilterOptions();
+  applyFilters();
+  showToast("↺ Base de datos inicial restaurada.");
+}
+
+/* ============================================================================
+   8. TABLA DE DETALLE CON BÚSQUEDA Y PAGINACIÓN
+============================================================================ */
+function getTableData() {
+  const q = (document.getElementById("tableSearch").value || "").trim().toLowerCase();
+  const cFilter = document.getElementById("tableCondFilter").value;
+  return filteredRecords.filter(r => {
+    if (cFilter && r.condicion !== cFilter) return false;
+    if (!q) return true;
+    return [r.tag, r.ubicacion, r.area, r.componente, r.modoFalla, r.comentario, r.motivo]
+      .some(v => String(v || "").toLowerCase().includes(q));
+  });
+}
+
+function renderTable() {
+  const rows = getTableData();
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const slice = rows.slice(start, start + PAGE_SIZE);
+
+  const tbody = document.getElementById("reporteTbody");
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="19" style="text-align:center; padding:24px; color:var(--muted);">No se encontraron registros con los filtros aplicados.</td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(r => {
+      const cClass = "b-" + r.condicion.replace(/\s+/g, "-");
+      const mClass = r.condMonitoreo === "MONITOREADO" ? "b-MONITOREADO" : "b-NO-MONITOREADO";
+      return `<tr>
+        <td>${r.item}</td>
+        <td>${r.anio}</td>
+        <td>${padWeek(r.semana)}</td>
+        <td><strong>${r.tag}</strong></td>
+        <td>${r.programado}</td>
+        <td>${r.unidad}</td>
+        <td>${r.ubicacion}</td>
+        <td>${normalizeArea(r.area)}</td>
+        <td style="text-align:center;">${r.verificador}</td>
+        <td style="white-space:nowrap;">${r.fechaProg || ""}</td>
+        <td style="white-space:nowrap;">${r.fechaEjec || ""}</td>
+        <td><span class="badge ${cClass}">${r.condicion}</span></td>
+        <td>${r.componente || "-"}</td>
+        <td>${r.modoFalla || "-"}</td>
+        <td class="comment-cell">${r.comentario || "-"}</td>
+        <td>${r.motivo || "-"}</td>
+        <td><span class="badge ${mClass}">${r.condMonitoreo}</span></td>
+        <td style="white-space:nowrap;">${r.mes || ""}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-light btn-sm" onclick="editRecord(${r.id})" title="Editar">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})" title="Eliminar">🗑️</button>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  document.getElementById("paginationInfo").textContent =
+    `Mostrando ${rows.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, rows.length)} de ${rows.length.toLocaleString()} registros`;
+  document.getElementById("pageIndicator").textContent = `${currentPage} / ${totalPages}`;
+}
+
+function changePage(delta) {
+  currentPage = Math.max(1, currentPage + delta);
+  renderTable();
+}
+
+/* ============================================================================
+   9. IMPORTACIÓN DIRECTA DE "Informe Diario de Ruta.xlsx" (SheetJS)
+============================================================================ */
+document.getElementById("excelImportInput").addEventListener("change", async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  showToast("⏳ Procesando archivo Excel...");
+
+  try {
+    const data = await file.arrayBuffer();
+    const wb = XLSX.read(data, { type: "array", cellDates: true });
+
+    // 1) Importar Activos si existe
+    if (wb.Sheets["Activos"]) {
+      const actRows = XLSX.utils.sheet_to_json(wb.Sheets["Activos"], { range: 3 });
+      const loadedAct = actRows.filter(r => r["Activos"]).map(r => ({
+        tag: String(r["Activos"]).trim(),
+        denominacion: String(r["Denominación"] || "").trim(),
+        unidad: String(r["Unidad"] || "").trim(),
+        area: normalizeArea(r["Área"]),
+        clase: String(r["Clase"] || "").trim()
+      }));
+      if (loadedAct.length) CATALOGO_ACTIVOS = loadedAct;
+    }
+
+    // 2) Importar Modo de falla si existe
+    if (wb.Sheets["Modo de falla"]) {
+      const mfMatrix = XLSX.utils.sheet_to_json(wb.Sheets["Modo de falla"], { header: 1 });
+      const headerRow = mfMatrix[2] || [];
+      const newMf = {};
+      headerRow.forEach((comp, colIdx) => {
+        if (!comp) return;
+        const modes = [];
+        for (let i = 3; i < mfMatrix.length; i++) {
+          const v = mfMatrix[i] && mfMatrix[i][colIdx];
+          if (v && !modes.includes(String(v).trim())) modes.push(String(v).trim());
+        }
+        if (modes.length) newMf[String(comp).trim()] = modes;
+      });
+      if (Object.keys(newMf).length) CATALOGO_MODOS_FALLA = newMf;
+    }
+
+    // 3) Importar Reporte
+    if (wb.Sheets["Reporte"]) {
+      const repRows = XLSX.utils.sheet_to_json(wb.Sheets["Reporte"], { range: 2 });
+      const fmtDate = (d) => {
+        if (!d) return "";
+        if (d instanceof Date && !isNaN(d)) return d.toISOString().slice(0, 10);
+        return String(d).slice(0, 10);
+      };
+      const loadedRep = repRows.filter(r => r["TAG"]).map((r, idx) => {
+        const cond = normalizeCondicion(r["CONDICIÓN"]);
+        const isNoMon = cond === "NO MONITOREADO";
+        const com = String(r["COMENTARIO DE VERIFICADOR"] || "").trim();
+        let mot = String(r["COMENTARIOS DE NO MONITOREADO"] || "").trim();
+        if (isNoMon && !mot) {
+          const cu = com.toUpperCase();
+          if (cu.includes("PRODUCC")) mot = "POR PRODUCCIÓN";
+          else if (cu.includes("MANTEN")) mot = "POR MANTENIMIENTO";
+          else if (cu.includes("SEGUR")) mot = "POR SEGURIDAD";
+        }
+        return {
+          id: idx + 1,
+          item: r["ITEM"] || idx + 1,
+          anio: Number(r["AÑO"]) || 2026,
+          semana: padWeek(r["SEMANA"] || 1),
+          tag: String(r["TAG"]).trim(),
+          programado: String(r["PROGRAMADO"] || "SI").trim().toUpperCase().startsWith("S") ? "SI" : "NO",
+          unidad: String(r["UNIDAD"] || "").trim(),
+          ubicacion: String(r["UBICACIÓN"] || "").trim(),
+          area: normalizeArea(r["ÁREAS"]),
+          verificador: String(r["VERIFICADOR"] || "1").trim(),
+          fechaProg: fmtDate(r["FECHA PROGRAMADA"]),
+          fechaEjec: fmtDate(r["FECHA \nEJECUTADA"] || r["FECHA EJECUTADA"]),
+          condicion: cond,
+          componente: String(r["COMPONENTE"] || "").trim(),
+          modoFalla: String(r["MODO DE FALLA"] || "").trim(),
+          comentario: com,
+          motivo: mot,
+          condMonitoreo: isNoMon ? "NO MONITOREADO" : "MONITOREADO",
+          mes: String(r["MES INSPECCIONADO"] || "").trim()
+        };
+      });
+      if (loadedRep.length) {
+        records = loadedRep;
+        saveState();
+      }
+    }
+
+    initCatalogsUI();
+    refreshDynamicFilterOptions();
+    applyFilters();
+    showToast(`✅ Excel importado: ${records.length.toLocaleString()} registros y ${CATALOGO_ACTIVOS.length.toLocaleString()} activos.`);
+  } catch (err) {
+    console.error(err);
+    showToast("❌ Error al leer el archivo Excel. Verifique que contenga la hoja 'Reporte'.");
+  } finally {
+    e.target.value = "";
+  }
+});
+
+/* ============================================================================
+   10. EXPORTACIÓN A EXCEL ESTILIZADO (.xlsx CON FILTROS, COLORES, BORDES Y HOJA KPI)
+============================================================================ */
+async function exportStyledExcel() {
+  const rows = getTableData();
+  if (!rows.length) { showToast("⚠️ No hay registros filtrados para exportar."); return; }
+  showToast("⏳ Generando Excel estilizado con hoja KPI...");
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Dashboard Mantenimiento Predictivo Refinería";
+  wb.created = new Date();
+
+  const thinBorder = {
+    top: { style: "thin", color: { argb: "FFBFBFBF" } },
+    left: { style: "thin", color: { argb: "FFBFBFBF" } },
+    bottom: { style: "thin", color: { argb: "FFBFBFBF" } },
+    right: { style: "thin", color: { argb: "FFBFBFBF" } }
+  };
+
+  // --- HOJA 1: REPORTE ---
+  const ws = wb.addWorksheet("Reporte", { views: [{ state: "frozen", ySplit: 3 }] });
+
+  ws.mergeCells("A1:R1");
+  const titleCell = ws.getCell("A1");
+  titleCell.value = "INFORME DIARIO DE RUTA — MANTENIMIENTO PREDICTIVO REFINERÍA";
+  titleCell.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2537" } };
+  titleCell.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(1).height = 28;
+
+  ws.mergeCells("A2:R2");
+  const subCell = ws.getCell("A2");
+  subCell.value = `Exportado: ${new Date().toLocaleString()} | Total registros filtrados: ${rows.length}`;
+  subCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FF334155" } };
+  subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+  subCell.alignment = { horizontal: "center", vertical: "middle" };
+  ws.getRow(2).height = 20;
+
+  const headers = [
+    "ITEM","AÑO","SEMANA","TAG","PROGRAMADO","UNIDAD","UBICACIÓN","ÁREAS","VERIFICADOR",
+    "FECHA PROGRAMADA","FECHA EJECUTADA","CONDICIÓN","COMPONENTE","MODO DE FALLA",
+    "COMENTARIO DE VERIFICADOR","MOTIVO DE NO MONITOREADO","CONDICIÓN DE MONITOREO","MES INSPECCIONADO"
+  ];
+  const colWidths = [8,8,10,14,13,9,32,14,12,15,15,17,22,28,45,22,20,18];
+
+  const headerRow = ws.getRow(3);
+  headers.forEach((h, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = h;
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B3A54" } };
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border = thinBorder;
+    ws.getColumn(i + 1).width = colWidths[i];
+  });
+  headerRow.height = 28;
+
+  const condStyles = {
+    "NORMAL":         { bg: "FFBBF7D0", fg: "FF14532D" },
+    "TOLERABLE":      { bg: "FF16A34A", fg: "FFFFFFFF" },
+    "ALERTA":         { bg: "FFFACC15", fg: "FF422006" },
+    "ALARMA":         { bg: "FFDC2626", fg: "FFFFFFFF" },
+    "NO MONITOREADO": { bg: "FF94A3B8", fg: "FFFFFFFF" }
+  };
+
+  rows.forEach((r, idx) => {
+    const row = ws.getRow(4 + idx);
+    const vals = [
+      r.item, r.anio, padWeek(r.semana), r.tag, r.programado, r.unidad, r.ubicacion,
+      normalizeArea(r.area), r.verificador, r.fechaProg, r.fechaEjec, r.condicion,
+      r.componente, r.modoFalla, r.comentario, r.motivo, r.condMonitoreo, r.mes
+    ];
+    vals.forEach((v, cIdx) => {
+      const cell = row.getCell(cIdx + 1);
+      cell.value = v || "";
+      cell.font = { name: "Calibri", size: 10 };
+      cell.border = thinBorder;
+      cell.alignment = {
+        horizontal: cIdx === 14 ? "justify" : (cIdx === 6 || cIdx === 12 || cIdx === 13 ? "left" : "center"),
+        vertical: "middle",
+        wrapText: true
+      };
+      // Colorear Condición (col 12)
+      if (cIdx === 11 && condStyles[r.condicion]) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: condStyles[r.condicion].bg } };
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: condStyles[r.condicion].fg } };
+      }
+      // Colorear Condición de Monitoreo (col 17)
+      if (cIdx === 16) {
+        const isMon = r.condMonitoreo === "MONITOREADO";
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: isMon ? "FFE0F2FE" : "FFE2E8F0" } };
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: isMon ? "FF0369A1" : "FF475569" } };
+      }
+    });
+  });
+
+  // AutoFiltro en fila 3
+  ws.autoFilter = { from: "A3", to: `R${3 + rows.length}` };
+
+  // --- HOJA 2: KPI EJECUTIVO ---
+  const wsKpi = wb.addWorksheet("KPI");
+  wsKpi.mergeCells("A1:G1");
+  const kTitle = wsKpi.getCell("A1");
+  kTitle.value = "RESUMEN EJECUTIVO DE KPIs — MANTENIMIENTO PREDICTIVO";
+  kTitle.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
+  kTitle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F2537" } };
+  kTitle.alignment = { horizontal: "center", vertical: "middle" };
+  wsKpi.getRow(1).height = 28;
+
+  const total = rows.length;
+  const mon = rows.filter(r => r.condMonitoreo === "MONITOREADO").length;
+  const noMon = total - mon;
+  const condCounts = ["NORMAL","TOLERABLE","ALERTA","ALARMA","NO MONITOREADO"].map(c => ({
+    name: c,
+    count: rows.filter(r => r.condicion === c).length
+  }));
+
+  // Tabla Resumen General
+  wsKpi.getCell("A3").value = "INDICADOR GENERAL";
+  wsKpi.getCell("B3").value = "CANTIDAD";
+  wsKpi.getCell("C3").value = "PORCENTAJE";
+  ["A3","B3","C3"].forEach(ref => {
+    const c = wsKpi.getCell(ref);
+    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B3A54" } };
+    c.alignment = { horizontal: "center", vertical: "middle" };
+    c.border = thinBorder;
+  });
+
+  const kpiRows = [
+    ["TOTAL EVALUADOS", total, 1],
+    ["MONITOREADO", mon, total ? mon / total : 0],
+    ["NO MONITOREADO", noMon, total ? noMon / total : 0],
+    ...condCounts.map(x => [x.name, x.count, total ? x.count / total : 0])
+  ];
+
+  kpiRows.forEach((kr, i) => {
+    const r = wsKpi.getRow(4 + i);
+    r.getCell(1).value = kr[0];
+    r.getCell(2).value = kr[1];
+    r.getCell(3).value = kr[2];
+    r.getCell(3).numFmt = "0.0%";
+    [1,2,3].forEach(col => {
+      const cell = r.getCell(col);
+      cell.border = thinBorder;
+      cell.alignment = { horizontal: col === 1 ? "left" : "center", vertical: "middle" };
+      if (condStyles[kr[0]]) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: condStyles[kr[0]].bg } };
+        cell.font = { bold: true, color: { argb: condStyles[kr[0]].fg } };
+      }
+    });
+  });
+
+  // Tabla KPI por Áreas
+  const areaStart = 14;
+  const areaHeaders = ["ÁREA","TOTAL","MONITOREADO","% CUMPL.","NORMAL","TOLERABLE","ALERTA","ALARMA"];
+  areaHeaders.forEach((h, i) => {
+    const c = wsKpi.getRow(areaStart).getCell(i + 1);
+    c.value = h;
+    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B3A54" } };
+    c.alignment = { horizontal: "center", vertical: "middle" };
+    c.border = thinBorder;
+  });
+
+  const areas = ["Destilación","Conversión","T&T/C.I.","OPE DESP","Energía","Laboratorio"];
+  areas.forEach((area, i) => {
+    const sub = rows.filter(r => normalizeArea(r.area) === area);
+    const sMon = sub.filter(r => r.condMonitoreo === "MONITOREADO").length;
+    const row = wsKpi.getRow(areaStart + 1 + i);
+    const vals = [
+      area, sub.length, sMon, sub.length ? sMon / sub.length : 0,
+      sub.filter(r => r.condicion === "NORMAL").length,
+      sub.filter(r => r.condicion === "TOLERABLE").length,
+      sub.filter(r => r.condicion === "ALERTA").length,
+      sub.filter(r => r.condicion === "ALARMA").length
+    ];
+    vals.forEach((v, idx) => {
+      const cell = row.getCell(idx + 1);
+      cell.value = v;
+      if (idx === 3) cell.numFmt = "0.0%";
+      cell.border = thinBorder;
+      cell.alignment = { horizontal: idx === 0 ? "left" : "center", vertical: "middle" };
+    });
+  });
+
+  [24, 14, 15, 13, 12, 12, 12, 12].forEach((w, i) => wsKpi.getColumn(i + 1).width = w);
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Informe_Diario_Ruta_KPI_${new Date().toISOString().slice(0,10)}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("✅ Excel estilizado (.xlsx) con filtros y hoja KPI descargado.");
+}
+
+function exportCSV() {
+  const rows = getTableData();
+  if (!rows.length) { showToast("⚠️ No hay registros para exportar."); return; }
+  const headers = ["ITEM","AÑO","SEMANA","TAG","PROGRAMADO","UNIDAD","UBICACIÓN","ÁREAS","VERIFICADOR","FECHA PROGRAMADA","FECHA EJECUTADA","CONDICIÓN","COMPONENTE","MODO DE FALLA","COMENTARIO DE VERIFICADOR","MOTIVO DE NO MONITOREADO","CONDICIÓN DE MONITOREO","MES INSPECCIONADO"];
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers.join(","), ...rows.map(r => [
+    r.item, r.anio, padWeek(r.semana), r.tag, r.programado, r.unidad, r.ubicacion, normalizeArea(r.area),
+    r.verificador, r.fechaProg, r.fechaEjec, r.condicion, r.componente, r.modoFalla, r.comentario,
+    r.motivo, r.condMonitoreo, r.mes
+  ].map(esc).join(","))].join("\n");
+
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Informe_Diario_Ruta_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("✅ Archivo CSV descargado.");
+}
+
+/* ============================================================================
+   11. GESTOR Y VISOR INTEGRADO DE INFORMES PDF (IndexedDB)
+============================================================================ */
+let pdfDB = null;
+let pdfRecords = [];
+let activePdfUrl = null;
+
+function initPdfDB() {
+  const req = indexedDB.open("RefineriaPdM_PDFs", 1);
+  req.onupgradeneeded = e => {
+    const db = e.target.result;
+    if (!db.objectStoreNames.contains("pdfs")) {
+      db.createObjectStore("pdfs", { keyPath: "id" });
+    }
+  };
+  req.onsuccess = e => {
+    pdfDB = e.target.result;
+    loadPdfs();
+  };
+}
+
+function loadPdfs() {
+  if (!pdfDB) return;
+  const tx = pdfDB.transaction("pdfs", "readonly");
+  const req = tx.objectStore("pdfs").getAll();
+  req.onsuccess = () => {
+    pdfRecords = req.result.sort((a,b) => b.id - a.id);
+    document.getElementById("badgeTotalPdfs").textContent = pdfRecords.length;
+    renderPdfList();
+  };
+}
+
+function uploadPdf() {
+  const fileInput = document.getElementById("pdfFileInput");
+  const file = fileInput.files[0];
+  if (!file || file.type !== "application/pdf") {
+    showToast("⚠️ Selecciona un archivo PDF válido.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const item = {
+      id: Date.now(),
+      name: file.name,
+      tag: document.getElementById("pdfTag").value.trim().toUpperCase() || "GENERAL",
+      code: document.getElementById("pdfCode").value.trim() || file.name.replace(/\.pdf$/i, ""),
+      area: document.getElementById("pdfArea").value,
+      date: new Date().toISOString().slice(0, 10),
+      sizeKB: Math.round(file.size / 1024),
+      blob: new Blob([reader.result], { type: "application/pdf" })
+    };
+    const tx = pdfDB.transaction("pdfs", "readwrite");
+    tx.objectStore("pdfs").put(item);
+    tx.oncomplete = () => {
+      fileInput.value = "";
+      document.getElementById("pdfTag").value = "";
+      document.getElementById("pdfCode").value = "";
+      loadPdfs();
+      viewPdf(item);
+      showToast("✅ Informe PDF cargado y guardado.");
+    };
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderPdfList() {
+  const q = (document.getElementById("pdfSearch").value || "").toLowerCase();
+  const list = pdfRecords.filter(p =>
+    [p.name, p.tag, p.code, p.area].some(v => String(v).toLowerCase().includes(q))
+  );
+  const el = document.getElementById("pdfList");
+  if (!list.length) {
+    el.innerHTML = `<div style="text-align:center; color:var(--muted); padding:24px; font-size:0.84rem;">No hay informes PDF cargados aún.</div>`;
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <div class="pdf-item" onclick="viewPdfById(${p.id})">
+      <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
+        <div>
+          <strong style="color:var(--navy); font-size:0.86rem;">${p.code}</strong>
+          <div style="font-size:0.75rem; color:var(--muted); margin-top:2px;">
+            TAG: <b>${p.tag}</b> • ${p.area} • ${p.date} (${p.sizeKB} KB)
+          </div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deletePdf(${p.id})">🗑️</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function viewPdfById(id) {
+  const item = pdfRecords.find(p => p.id === id);
+  if (item) viewPdf(item);
+}
+
+function viewPdf(item) {
+  if (activePdfUrl) URL.revokeObjectURL(activePdfUrl);
+  activePdfUrl = URL.createObjectURL(item.blob);
+  document.getElementById("pdfViewerContainer").innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+      <div><strong>${item.code}</strong> <span style="color:var(--muted); font-size:0.8rem;">(TAG: ${item.tag} | ${item.area})</span></div>
+      <a class="btn btn-primary btn-sm" href="${activePdfUrl}" download="${item.name}">⬇️ Descargar PDF</a>
+    </div>
+    <iframe class="pdf-viewer-frame" src="${activePdfUrl}"></iframe>
+  `;
+}
+
+function deletePdf(id) {
+  if (!confirm("¿Eliminar este informe PDF?")) return;
+  const tx = pdfDB.transaction("pdfs", "readwrite");
+  tx.objectStore("pdfs").delete(id);
+  tx.oncomplete = () => {
+    loadPdfs();
+    showToast("🗑️ Informe PDF eliminado.");
+  };
+}
+
+/* ============================================================================
+   12. UTILIDADES DE INTERFAZ Y ARRANQUE
+============================================================================ */
+function openTab(tabId) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  const btn = document.querySelector(`.nav-tab[data-tab="${tabId}"]`);
+  if (btn) btn.classList.add("active");
+  if (tabId === "tab-dashboard") setTimeout(() => renderAllCharts(), 50);
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
+
+// Arranque
+window.addEventListener("DOMContentLoaded", () => {
+  loadState();
+  initCatalogsUI();
+  refreshDynamicFilterOptions();
+  resetForm();
+  applyFilters();
+  initPdfDB();
+});
+</script>
+</body>
+</html>
